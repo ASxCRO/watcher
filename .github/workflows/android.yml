@@ -116,7 +116,9 @@ jobs:
             test "$GITHUB_REF" = refs/heads/master
             grep -F "versionName='1.0.0'" info.txt
             grep -F "versionCode='300'" info.txt
-            actual=$(awk '/^Signer #1 certificate SHA-256 digest:/ {print $NF}' signature.txt)
+            "$tools/apksigner" verify --print-certs-pem Watcher.apk > cert.pem
+            actual=$(openssl x509 -in cert.pem -outform DER | sha256sum | cut -d' ' -f1)
+            echo "APK SHA256 (certificate): $actual"
             [[ "$EXPECTED" =~ ^[a-fA-F0-9]{64}$ && "${actual,,}" == "${EXPECTED,,}" ]] || exit 1
           fi
           sha256sum Watcher.apk > SHA256SUMS
