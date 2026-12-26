@@ -88,7 +88,7 @@ jobs:
           
           def serialize(img, fmt):
               buf = BytesIO()
-              if fmt=='PNG':img.save(buf,fmt,compress_level=0)
+              if fmt=='PNG':img.save(buf,fmt,optimize=True)
               else:img.save(buf,fmt,quality=58,optimize=True)
               return buf.getvalue()
           
@@ -418,7 +418,7 @@ jobs:
           
           def serialize(img, fmt):
               buf = BytesIO()
-              img.save(buf,fmt,quality=46,optimize=True)
+              img.save(buf,fmt,quality=55,optimize=True)
               return buf.getvalue()
           
           def style(data, design, color):
