@@ -46,11 +46,12 @@ jobs:
           test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
           test -x "$ANDROID_HOME/build-tools/37.0.0/aapt2"
       - run: bash watcher-tests/check.sh
-      - name: Izradi i provjeri 324 brojčanika
+      - name: Izradi i provjeri 462 brojčanika
         run: |
           python3 -m venv "$RUNNER_TEMP/studio"
           "$RUNNER_TEMP/studio/bin/pip" install --quiet Pillow==11.3.0
           "$RUNNER_TEMP/studio/bin/python" tools/studio.py
+          "$RUNNER_TEMP/studio/bin/python" tools/layouts.py
       - name: Izgradi APK
         run: |
           set -euo pipefail
@@ -106,7 +107,7 @@ jobs:
           else
             test -n "$STORE" && test -n "$STORE_PASS" && test -n "$KEY_PASS" && test -n "$ALIAS" || { echo "::error::Nepotpune tajne za potpisivanje"; exit 1; }
             printf %s "$STORE" | base64 -d > "$key"
-            echo "APK je potpisan ključem projekta Watcher." > notes.txt
+            echo "Studio donosi 138 novih rasporeda, uključujući Business, Minimal i Classic. APK je potpisan ključem projekta Watcher." > notes.txt
           fi
           "$tools/apksigner" sign --ks "$key" --ks-key-alias "$ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out Watcher.apk unsigned.apk
           "$tools/apksigner" verify --verbose --print-certs Watcher.apk > signature.txt
