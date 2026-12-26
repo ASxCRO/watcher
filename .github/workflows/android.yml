@@ -4,7 +4,7 @@ on:
   push:
     branches: [master]
     tags: ['v*']
-    paths-ignore: ['**.md', '.github/workflows/fdroid.yml', 'tools/setup-watcher-signing.sh', '.github/workflows/bootstrap.yml']
+    paths-ignore: ['**.md', '.github/workflows/fdroid.yml', '.github/workflows/recover.yml', 'tools/setup-watcher-signing.sh', '.github/workflows/bootstrap.yml']
   pull_request:
   workflow_dispatch:
     inputs:
