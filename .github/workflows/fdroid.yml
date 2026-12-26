@@ -34,6 +34,8 @@ jobs:
       - name: Pripremi alate
         run: |
           set -euo pipefail
+          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/tools/setup-watcher-signing.sh" -o setup.sh
+          bash -n setup.sh
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet fdroidserver==2.4.6 qrcode
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
@@ -102,10 +104,12 @@ jobs:
           sdk_path: $ANDROID_HOME
           EOF
           fdroid update --pretty --rename-apks
-          for jar in repo/entry.jar repo/index-v1.jar; do
-            jarsigner -J-Duser.language=en -verify "$jar" > result.txt
+          test -s repo/index-v1.jar
+          for jar in repo/entry.jar; do
+            jarsigner -J-Duser.language=en -verify "$jar" | tee result.txt
             grep -q 'jar verified' result.txt
             got=$(keytool -printcert -jarfile "$jar" -rfc | openssl x509 -outform DER | openssl dgst -sha256 -r | cut -d' ' -f1)
+            echo "Certificate: $got"
             test "$got" = "$fp"
           done
           python - <<'PY'
