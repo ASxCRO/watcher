@@ -69,7 +69,6 @@ public class PermissionsUtils {
         add(CUSTOM_PERM_AUTOSTART);
         add(CUSTOM_PERM_NOTIFICATION_LISTENER);
         add(CUSTOM_PERM_NOTIFICATION_SERVICE);
-        add(CUSTOM_PERM_DISPLAY_OVER);
         add(Manifest.permission.ACCESS_FINE_LOCATION);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             add(Manifest.permission.ACCESS_BACKGROUND_LOCATION);
@@ -98,25 +97,11 @@ public class PermissionsUtils {
                 CUSTOM_PERM_NOTIFICATION_LISTENER,
                 activity.getString(R.string.menuitem_notifications),
                 activity.getString(R.string.permission_notifications_summary)));
-        permissionsList.add(new PermissionDetails(
-                CUSTOM_PERM_NOTIFICATION_SERVICE,
-                activity.getString(R.string.permission_manage_dnd_title),
-                activity.getString(R.string.permission_manage_dnd_summary)));
-        permissionsList.add(new PermissionDetails(
-                CUSTOM_PERM_DISPLAY_OVER,
-                activity.getString(R.string.permission_displayover_title),
-                activity.getString(R.string.permission_displayover_summary)));
-        permissionsList.add(new PermissionDetails(
-                Manifest.permission.ACCESS_FINE_LOCATION,
-                activity.getString(R.string.permission_fine_location_title),
-                activity.getString(R.string.permission_fine_location_summary)));
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            permissionsList.add(new PermissionDetails(
-                    Manifest.permission.ACCESS_BACKGROUND_LOCATION,
-                    activity.getString(R.string.permission_background_location_title),
-                    activity.getString(R.string.permission_background_location_summary)));
-        }
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.R) {
+            permissionsList.add(new PermissionDetails(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    activity.getString(R.string.permission_fine_location_title),
+                    activity.getString(R.string.permission_fine_location_summary)));
             permissionsList.add(new PermissionDetails(
                     Manifest.permission.BLUETOOTH,
                     activity.getString(R.string.permission_bluetooth_title),
@@ -142,83 +127,24 @@ public class PermissionsUtils {
                     activity.getString(R.string.permission_post_notification_title),
                     activity.getString(R.string.permission_post_notification_summary)));
         }
-        if (isPermissionDeclared(activity, Manifest.permission.INTERNET)) {
-            permissionsList.add(new PermissionDetails(
-                    Manifest.permission.INTERNET,
-                    activity.getString(R.string.permission_internet_access_title),
-                    activity.getString(R.string.permission_internet_access_summary)));
-        }
-        if (!GBApplication.hasDirectInternetAccess() && AndroidUtils.isPackageInstalled(PACKAGE_INTERNET_HELPER)) {
-            permissionsList.add(new PermissionDetails(
-                    CUSTOM_PERM_INTERNET_HELPER,
-                    activity.getString(R.string.internet_helper_permission_title),
-                    activity.getString(R.string.internet_helper_permission_summary)
-            ));
-        }
-//        permissionsList.add(new PermissionDetails(  // NOTE: can't request this, it's only allowed for system apps
-//                Manifest.permission.MEDIA_CONTENT_CONTROL,
-//                "Media content control",
-//                "Read and control media playback"));
         permissionsList.add(new PermissionDetails(
                 Manifest.permission.READ_CONTACTS,
                 activity.getString(R.string.permission_contacts_title),
                 activity.getString(R.string.permission_contacts_summary)));
         permissionsList.add(new PermissionDetails(
-                Manifest.permission.READ_CALENDAR,
-                activity.getString(R.string.permission_calendar_title),
-                activity.getString(R.string.permission_calendar_summary)));
-        if (GBApplication.getPrefs().getBoolean(GBPrefs.DEPRECATED_SMS_RECEIVER, false)) {
-            permissionsList.add(new PermissionDetails(
-                    Manifest.permission.RECEIVE_SMS,
-                    activity.getString(R.string.permission_receive_sms_title),
-                    activity.getString(R.string.permission_receive_sms_summary)));
-        }
-        permissionsList.add(new PermissionDetails(
-                Manifest.permission.SEND_SMS,
-                activity.getString(R.string.permission_send_sms_title),
-                activity.getString(R.string.permission_send_sms_summary)));
-        permissionsList.add(new PermissionDetails(
-                Manifest.permission.READ_CALL_LOG,
-                activity.getString(R.string.permission_read_call_log_title),
-                activity.getString(R.string.permission_read_call_log_summary)));
-        permissionsList.add(new PermissionDetails(
                 Manifest.permission.READ_PHONE_STATE,
                 activity.getString(R.string.permission_read_phone_state_title),
                 activity.getString(R.string.permission_read_phone_state_summary)));
-        permissionsList.add(new PermissionDetails(
-                Manifest.permission.CALL_PHONE,
-                activity.getString(R.string.permission_call_phone_title),
-                activity.getString(R.string.permission_call_phone_summary)));
-        permissionsList.add(new PermissionDetails(
-                Manifest.permission.PROCESS_OUTGOING_CALLS,
-                activity.getString(R.string.permission_process_outgoing_calls_title),
-                activity.getString(R.string.permission_process_outgoing_calls_summary)));
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            permissionsList.add(new PermissionDetails(
-                    Manifest.permission.ANSWER_PHONE_CALLS,
-                    activity.getString(R.string.permission_answer_phone_calls_title),
-                    activity.getString(R.string.permission_answer_phone_calls_summary)));
-        }
-        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
-            permissionsList.add(new PermissionDetails(
-                    Manifest.permission.READ_EXTERNAL_STORAGE,
-                    activity.getString(R.string.permission_external_storage_title),
-                    activity.getString(R.string.permission_external_storage_summary)));
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            permissionsList.add(new PermissionDetails(
-                    Manifest.permission.QUERY_ALL_PACKAGES,
-                    activity.getString(R.string.permission_query_all_packages_title),
-                    activity.getString(R.string.permission_query_all_packages_summary)));
-        }
+        permissionsList.removeIf(item -> item.permission().startsWith("android.permission.")
+                && !isPermissionDeclared(activity, item.permission()));
         return permissionsList;
     }
 
     public static boolean checkPermission(Context context, String permission) {
         switch (permission) {
             case CUSTOM_PERM_NOTIFICATION_LISTENER -> {
-                Set<String> set = NotificationManagerCompat.getEnabledListenerPackages(context);
-                return set.contains(context.getPackageName());
+                return context.getSystemService(NotificationManager.class)
+                        .isNotificationListenerAccessGranted(new ComponentName(context, NotificationListener.class));
             }
             case CUSTOM_PERM_NOTIFICATION_SERVICE -> {
                 return ((NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE)).isNotificationPolicyAccessGranted();
@@ -259,7 +185,7 @@ public class PermissionsUtils {
         } else if (permission.equals(CUSTOM_PERM_NOTIFICATION_SERVICE)) {
             showNotifyPolicyPermissionsDialog(activity);
         } else if (permission.equals(CUSTOM_PERM_DISPLAY_OVER)) {
-            showDisplayOverOthersPermissionsDialog(activity);
+            return; // Watcher does not request overlay access.
         } else if (permission.equals(Manifest.permission.ACCESS_BACKGROUND_LOCATION) && (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)) {
             showBackgroundLocationPermissionsDialog(activity);
         } else {
@@ -312,24 +238,7 @@ public class PermissionsUtils {
                 .setPositiveButton(R.string.ok, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int id) {
-                        try {
-                            Intent intent;
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                                intent = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS);
-                                intent.putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, new ComponentName(BuildConfig.APPLICATION_ID, NotificationListener.class.getName()).flattenToString());
-                            } else {
-                                intent = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
-                            }
-                            String showArgs = BuildConfig.APPLICATION_ID + "/" + NotificationListener.class.getName();
-                            intent.putExtra(":settings:fragment_args_key", showArgs);
-                            Bundle bundle = new Bundle();
-                            bundle.putString(":settings:fragment_args_key", showArgs);
-                            intent.putExtra(":settings:show_fragment_args", bundle);
-                            activity.startActivity(intent);
-                        } catch (ActivityNotFoundException e) {
-                            GB.toast(activity, "'Notification Listener Settings' activity not found", Toast.LENGTH_LONG, GB.ERROR, e);
-                            LOG.error("'Notification Listener Settings' activity not found");
-                        }
+                        openNotificationAccess(activity);
                     }
                 })
                 .show();
@@ -351,21 +260,12 @@ public class PermissionsUtils {
                 .show();
     }
 
-    private static void showDisplayOverOthersPermissionsDialog(Activity activity) {
-        new MaterialAlertDialogBuilder(activity)
-                .setMessage(activity.getString(R.string.permission_display_over_other_apps,
-                        activity.getString(R.string.app_name),
-                        activity.getString(R.string.ok)))
-                .setPositiveButton(R.string.ok, (dialog, id) -> {
-                    Intent enableIntent = new Intent(
-                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            Uri.parse("package:" + BuildConfig.APPLICATION_ID)
-                    );
-                    activity.startActivity(enableIntent);
-                })
-                .setNegativeButton(R.string.dismiss, (dialog, id) -> {
-                })
-                .show();
+    public static void openNotificationAccess(Activity activity) {
+        try {
+            activity.startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+        } catch (ActivityNotFoundException | SecurityException e) {
+            Toast.makeText(activity, "U postavkama Androida potraži pristup obavijestima i odaberi Watcher.", Toast.LENGTH_LONG).show();
+        }
     }
 
     @RequiresApi(api = Build.VERSION_CODES.R)
