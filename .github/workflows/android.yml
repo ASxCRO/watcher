@@ -46,7 +46,7 @@ jobs:
           test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
           test -x "$ANDROID_HOME/build-tools/37.0.0/aapt2"
       - run: bash watcher-tests/check.sh
-      - name: Izradi i provjeri 104 brojčanika
+      - name: Izradi i provjeri 324 brojčanika
         run: |
           python3 -m venv "$RUNNER_TEMP/studio"
           "$RUNNER_TEMP/studio/bin/pip" install --quiet Pillow==11.3.0
@@ -112,7 +112,7 @@ jobs:
           "$tools/apksigner" verify --verbose --print-certs Watcher.apk > signature.txt
           "$tools/zipalign" -c -P 16 4 Watcher.apk
           "$tools/aapt2" dump permissions Watcher.apk > permissions.txt
-          if grep -E 'android.permission.(INTERNET|RECEIVE_SMS|READ_SMS|SEND_SMS|READ_CALL_LOG|QUERY_ALL_PACKAGES)' permissions.txt; then exit 1; fi
+          if grep -E 'android.permission.(INTERNET|RECEIVE_SMS|READ_SMS|SEND_SMS|WRITE_CALL_LOG|QUERY_ALL_PACKAGES)' permissions.txt; then exit 1; fi
           "$tools/aapt2" dump badging Watcher.apk > info.txt
           grep -F "package: name='io.github.asxcro.watcher'" info.txt
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
