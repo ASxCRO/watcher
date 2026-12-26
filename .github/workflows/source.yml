@@ -2,7 +2,7 @@ name: Uvoz izvora Gadgetbridgea
 on:
   push:
     branches: [master]
-    paths: ['.github/workflows/source.yml']
+    paths: ['.github/workflows/source.yml', 'vendor/source.tgz.00']
   workflow_dispatch:
 permissions:
   contents: write

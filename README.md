@@ -16,7 +16,7 @@ Android može dostaviti pune obavijesti svih aplikacija. Watcher prije obrade iz
 
 ## Izgradnja
 
-JDK 21, Android SDK Platform 37.0 i Build Tools 37.0.0. Postavi ANDROID_HOME i pokreni sljedeće naredbe.
+JDK 21, Android SDK Platform 37.0 i Build Tools 37.0.0. Izvorni kod Gadgetbridgea pohranjen je u dijelovima u mapi vendor dok se ne uveze cijelo stablo. Skripta provjerava SHA-256 i raspakirava samo datoteke koje nedostaju. Postavi ANDROID_HOME i pokreni sljedeće naredbe.
 
 ```sh
 bash watcher-tests/restore-source.sh
