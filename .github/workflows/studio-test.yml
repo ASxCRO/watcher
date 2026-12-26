@@ -14,6 +14,7 @@ jobs:
       - run: |
           python3 -m pip install --quiet Pillow
           python3 - <<'PY'
+          from pathlib import Path
           # Centres of hour pair, minute pair and optional analogue subdial.
           # Third field is width for numbers and diameter for dials.
           def geometry(g,j):
@@ -159,5 +160,120 @@ jobs:
                       assert actual==rendered
               print('OUT verified four source layouts')
           validate_templates()
+          from functools import lru_cache
+          
+          @lru_cache(None)
+          def font(size,style="Bold"):
+              return ImageFont.truetype('/usr/share/fonts/truetype/lato/Lato-'+style+'.ttf',size)
+          
+          def glyph(text,w,h,color,style='Heavy'):
+              face=font(100,style)
+              x,y,r,b=face.getbbox(text)
+              im=Image.new("RGBA",(r-x,b-y))
+              ImageDraw.Draw(im).text((-x,-y),text,font=face,fill=color)
+              width=min(w-3,int((r-x)*(h-3)/(b-y)))
+              height=min(h-3,int((b-y)*(w-3)/(r-x)*1.12))
+              im=im.resize((width,height),Image.Resampling.LANCZOS)
+              out=Image.new("RGBA",(w,h))
+              out.alpha_composite(im,((w-width)//2,(h-height)//2))
+              return out
+          
+          def make(g,j):
+              boxes,dial,slots=plan(g,j)
+              name=f'Arc{g+1:02}{j+1}'
+              ink='#080c11'
+              accent=['#d5fa63','#ff9354','#83cbff','#ff809a','#5ce1c2','#f1cd83','#b9acff','#ff8045','#ceff85','#88d3ff','#ffafac','#65e8c7'][g]
+              white='#f4f3ec'
+              slate='#1d2530'
+              bg=Image.new('RGBA',(466,466),ink)
+              draw=ImageDraw.Draw(bg)
+              top=ET.Element('watchface')
+              groups={key:ET.SubElement(top,'element',label=key,is_support_option='false',res_preview='') for key in ('background','date','widget','time')}
+              layers=[None,bg]
+              def resource(img):
+                  layers.append(img)
+                  return 'A100_%03d.png'%len(layers)
+              def add(key,kind,ambient=0,**attrs):
+                  parent=groups[key]
+                  return ET.SubElement(parent,'layer',index=str(len(parent)+1),draw_type=kind,ambient_mode=str(ambient),**attrs)
+              def xy(x,y):return str(x)+','+str(y)
+              add('background','single_res',res_name='A100_002.png',res_position='0,0')
+              paint=[]
+              def select(group,typ,x,y,w,h,choices,index,color,ambient=0,style='Heavy'):
+                  pics=[glyph(str(val),w,h,color,style) for val in choices]
+                  add(group,'selected_res',ambient,value_type=str(typ),res_name=','.join(resource(im) for im in pics),res_position=xy(x,y))
+                  paint.append((ambient,pics[index],x,y))
+              def pair(typ,x,y,w,h,sample,color,ambient=0,style='Heavy'):
+                  for index in (0,1):
+                      t=typ+index
+                      select('date' if t>=70 else 'time',t,x+index*w,y,w,h,range({59:3,61:6,63:6,70:4}.get(t,10)),int(sample[index]),color,ambient,style)
+              if g==0:
+                  cx=(boxes[0][2]+boxes[1][0])//2
+                  for dy in (-14,14):
+                      cy=geometry(g,j)[0][1]+dy
+                      draw.ellipse((cx-4,cy-4,cx+4,cy+4),fill=accent)
+              for k,(x,y,r,b) in enumerate(boxes):
+                  shade=white if k==0 else accent
+                  if g in (1,4,8,11):
+                      draw.rounded_rectangle((x,y,r-1,b-1),radius=17,fill=slate if k==0 else accent)
+                      if k:shade=ink
+                  if g in (2,3,7):draw.line((x+10,b-1,r-10,b-1),fill=accent,width=2)
+                  pair(59+k*2,x+4,y+6,(r-x-8)//2,b-y-12,('10','28')[k],shade,style=['Black','Heavy','Bold'][j%3])
+              for key,(x,y,r,b) in slots.items():
+                  cx=(x+r)//2
+                  if key=='date':
+                      draw.rounded_rectangle((x,y,r-1,b-1),radius=10,fill=accent)
+                      select('date',52,x+5,y+7,45,22,['PON','UTO','SRI','ČET','PET','SUB','NED'],5,ink)
+                      pair(70,x+51,y+4,18,28,'26',ink)
+                  else:
+                      title={'pulse':'PULS','battery':'BAT %','steps':'KORACI','kcal':'KCAL','seconds':'SEK'}[key]
+                      draw.text((cx,y+9),title,fill=accent,font=font(13),anchor='mm')
+                      if key=='seconds':
+                          pair(63,cx-20,y+20,20,34,'36',white)
+                      else:
+                          typ,num={'pulse':(2,'72'),'steps':(0,'8432'),'kcal':(1,'428'),'battery':(9,'86')}[key]
+                          width=17 if key!='steps' else 16
+                          pics=[glyph(str(i),width,30,white) for i in range(10)]
+                          names=','.join(resource(im) for im in pics)
+                          invalid=resource(glyph('-',width,30,white))
+                          add('widget','combined_res',value_type=str(typ),res_name=names,res_invalid=invalid,res_default=invalid,res_sign='',res_align='center',res_position=xy(cx,y+22))
+                          for i,numchar in enumerate(num):paint.append((0,pics[int(numchar)],cx-len(num)*width//2+i*width,y+22))
+              if dial:
+                  x,y,r,b=dial
+                  radius=(r-x)//2
+                  cx,cy=x+radius,y+radius
+                  draw.ellipse((x,y,x+2*radius,y+2*radius),fill=slate,outline='#434e5e',width=2)
+                  def point(angle,length):
+                      theta=math.radians(angle)
+                      return round(cx+length*math.sin(theta)),round(cy-length*math.cos(theta))
+                  for t in range(60):
+                      draw.line((point(t*6,radius-4),point(t*6,radius-(11 if t%5==0 else 6))),fill=accent if t%5==0 else '#657185',width=3 if t%5==0 else 1)
+                  for typ,scale,color,width,angle in [(150,.50,white,6,314),(153,.79,accent,4,168),(154,.84,'#ff6165',2,216)]:
+                      reach=int(radius*scale)
+                      hand=Image.new('RGBA',(12,reach+9))
+                      ImageDraw.Draw(hand).line((6,1,6,reach+6),fill=color,width=width)
+                      add('time','hand_res',value_type=str(typ),res_left=resource(hand),rotate_start_angel='0',rotate_end_angel='360',rotate_point_hand=xy(6,reach),rotate_rect=xy(cx-reach,cy-reach)+','+xy(2*reach,2*reach))
+                      sweep=Image.new('RGBA',(2*radius,2*radius))
+                      sweep.alpha_composite(hand,(radius-6,radius-reach))
+                      paint.append((0,sweep.rotate(-angle,resample=Image.Resampling.BICUBIC),x,y))
+              black=Image.new("RGBA",(466,466),'black')
+              add('background','single_res',1,res_name=resource(black),res_position='0,0')
+              for k in range(2):pair(59+k*2,133+k*109,202,45,62,('10','28')[k],'#868686',1,'Regular')
+              for group in groups.values():
+                  if not len(group):top.remove(group)
+              cover=bg.copy()
+              aod=black.copy()
+              for ambient,img,x,y in paint:
+                  assert x>=0 and y>=0 and x+img.width<=466 and y+img.height<=466
+                  (aod if ambient else cover).alpha_composite(img,(x,y))
+              layers[0]=cover.resize((250,250),Image.Resampling.LANCZOS)
+              return name,top,layers,cover,aod
+          import base64
+          for g in range(12):
+           j=(g*5)%9
+           name,top,imgs,c,a=make(g,j)
+           t=BytesIO()
+           c.convert("RGB").resize((192,192)).save(t,"JPEG",quality=78)
+           print("IMG",base64.b64encode(t.getvalue()).decode())
           
           PY
