@@ -117,7 +117,7 @@ jobs:
                       ((338,170,90),(338,296,90),(157+shift,233,193)),
                       ((128,170,90),(128,296,90),(309+shift,233,193)),
                       ((152,130+shift,110),(308,336,110),(233,233,114)),
-                      ((130,330,102),(315,140+shift,110),(233,233,118)),
+                      ((112,330,90),(352,140+shift,90),(233,233,118)),
                       ((120,y,124),(346,y,124),(233,102,94)),
                       ((180,301+shift,98),(290,301+shift,98),(233,151,154)),
                       ((164,149,116),(300,149,116),(233,317+shift,160)),
@@ -330,7 +330,8 @@ jobs:
           def build(g,j):
               name,top,layers,cover,aod=make(g,j)
               (root/(name+'.jpg')).write_bytes(serialize(cover.convert('RGB').resize((144,144),Image.Resampling.LANCZOS),'JPEG'))
-              header=layout(top,name)
+              title=name if g<12 else ('Business','Minimal','Classic')[g-12]+f'{j+1:02}'
+              header=layout(top,title)
               table=bytearray()
               data=bytearray.fromhex('5555555501000001')
               files={}
@@ -342,7 +343,7 @@ jobs:
               files['watchface.bin']=pack('<HHIII',2,len(header),len(table),len(data),0)+header+table+data
               files['watchface/watch_face_config.xml']=ET.tostring(top,encoding='utf-8',xml_declaration=True)
               with ZipFile(root/'DigitalPro.hwt') as z:
-                  desc=z.read('description.xml').replace(b'DigitalPro',name.encode())
+                  desc=z.read('description.xml').replace(b'DigitalPro',title.encode())
               files['watchface/watch_face_info.xml']=desc
               body=archive(files)
               hashes=','.join(sha256(d).hexdigest().upper() for d in (desc,body)).encode()
@@ -357,7 +358,7 @@ jobs:
               ver,h,t,d,_=unpack_from('<HHIII',binary)
               assert ver==2 and len(binary)==16+h+t+d and t==len(layers)*8
               config=ET.fromstring(inner['watchface/watch_face_config.xml'])
-              assert layout(config,name)==binary[16:16+h]
+              assert layout(config,title)==binary[16:16+h]
               for i,img in enumerate(layers):
                   offset,size=unpack_from('<II',binary,16+h+8*i)
                   start=16+h+t+offset
@@ -376,6 +377,8 @@ jobs:
           
           layouts=set()
           times=set()
+          for g in range(12,15):
+              for j in range(10):plan(g,j)
           for group in [12,13,14,*range(12)]:
               payload=archive(dict(build(group,n) for n in range(9 if group<12 else 10)))
               output=root/f'Arc{group+1:02}.xz'
