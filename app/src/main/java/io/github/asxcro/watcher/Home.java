@@ -117,8 +117,24 @@ public class Home extends androidx.activity.ComponentActivity {
     }
     class Dial extends View {
         final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
-        final Bitmap image;
-        Dial(int index){super(Home.this);image=cover(rim==0?index:-1);setContentDescription("Pregled: "+LABELS[index]);}
+        Bitmap image;
+        boolean loading;
+        Dial(int index){
+            super(Home.this);setContentDescription("Pregled: "+LABELS[index]);
+            if(rim==0){image=cover(index);return;}
+            loading=true;
+            String selected=faceName();
+            worker.execute(()->{
+                Bitmap result=null;
+                try(ZipInputStream zip=new ZipInputStream(StudioLibrary.open(getAssets(),selected))){
+                    for(ZipEntry e;(e=zip.getNextEntry())!=null;)if(e.getName().equals("preview/cover.jpg")){
+                        result=BitmapFactory.decodeStream(zip);break;
+                    }
+                }catch(IOException ignored){}
+                final Bitmap preview=result;
+                runOnUiThread(()->{if(!isDestroyed()){loading=false;image=preview;invalidate();}});
+            });
+        }
         void disc(Canvas c,int r,int color){paint.setColor(color);c.drawCircle(0,0,r,paint);}
         protected void onDraw(Canvas c){
             float scale=Math.min(getWidth()/320f,getHeight()/266f);
@@ -144,7 +160,7 @@ public class Home extends androidx.activity.ComponentActivity {
                 c.save();Path circle=new Path();circle.addCircle(0,0,97,Path.Direction.CW);c.clipPath(circle);
                 c.drawBitmap(image,null,new RectF(-97,-97,97,97),paint);c.restore();
             }else{
-                paint.setColor(WHITE);paint.setTextSize(15);paint.setTextAlign(Paint.Align.CENTER);c.drawText("Bez pregleda",0,4,paint);
+                paint.setColor(WHITE);paint.setTextSize(15);paint.setTextAlign(Paint.Align.CENTER);c.drawText(loading?"…":"Bez pregleda",0,4,paint);
             }
         }
     }
@@ -165,14 +181,26 @@ public class Home extends androidx.activity.ComponentActivity {
     void info(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
     void open(){startActivity(new Intent(this,ControlCenterv2.class));}
     void details(){startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}
+    boolean preparing;
     void install(String name){
+        if(preparing)return;
+        preparing=true;
+        worker.execute(()->prepare(name));
+    }
+    void prepare(String name){
         File dir=new File(getCacheDir(),"raw");dir.mkdirs();
         File file=new File(dir,new File(name).getName()+".hwt");
-        try(InputStream in=getAssets().open(name+".hwt");OutputStream out=new FileOutputStream(file)){
+        try(InputStream in=StudioLibrary.open(getAssets(),name);OutputStream out=new FileOutputStream(file)){
             byte[] buf=new byte[8192];int n;while((n=in.read(buf))>0)out.write(buf,0,n);
-        }catch(IOException e){info("Brojčanik se ne može pripremiti.");return;}
-        Uri u=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".screenshot_provider",file);
-        startActivity(new Intent(this,FileInstallerActivity.class).setAction(Intent.ACTION_VIEW).setData(u));
+        }catch(IOException e){runOnUiThread(()->{preparing=false;info("Brojčanik se ne može pripremiti.");});return;}
+        runOnUiThread(()->{
+            preparing=false;
+            if(isDestroyed()||isFinishing()||!hasWindowFocus())return;
+            try{
+                Uri u=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".screenshot_provider",file);
+                startActivity(new Intent(this,FileInstallerActivity.class).setAction(Intent.ACTION_VIEW).setData(u));
+            }catch(RuntimeException e){info("Otvaranje nije uspjelo.");}
+        });
     }
 
     GBDevice watch(){
@@ -296,12 +324,12 @@ public class Home extends androidx.activity.ComponentActivity {
         render();
     }
     void options(LinearLayout p){
-        String[] edges={"Izvorni","Indeksi","Lukovi","Točke","Sektori","Strelice"};
-        String[] tones={"Limeta","Iris","Koralj","Led","Jantar"};
-        int[] colors={LIME,0xffac9dff,0xffff735c,0xff4de1f5,0xffffbe5e};
+        String[] edges={"Izvorni","Indeksi","Lukovi","Točke","Sektori","Strelice","Kosi","Kruna","Kutovi"};
+        String[] tones={"Limeta","Iris","Koralj","Led","Jantar","Magla","Ruža","Žad","Bakar","Kobalt"};
+        int[] colors={LIME,0xffac9dff,0xffff735c,0xff4de1f5,0xffffbe5e,WHITE,0xfffa72ab,0xff40e2a2,0xfffb8731,0xff438fff};
         section(p,"RUB   /   "+edges[rim]);
         LinearLayout row=null;
-        for(int i=0;i<6;i++){
+        for(int i=0;i<9;i++){
             int ix=i;
             if(i%3==0)row=group(p,true);
             TextView t=label(edges[i],14,rim==i?INK:WHITE);
@@ -313,11 +341,12 @@ public class Home extends androidx.activity.ComponentActivity {
         if(rim>0){
             section(p,"BOJA   /   "+tones[tint]);
             LinearLayout shades=group(p,true);
-            for(int i=0;i<5;i++){
+            for(int i=0;i<10;i++){
+                if(i==5)shades=group(p,true);
                 int ix=i;TextView dot=label(i==tint?"✓":"",20,INK);
                 dot.setGravity(Gravity.CENTER);dot.setContentDescription(tones[i]);dot.setSelected(i==tint);
                 dot.setBackground(shape(colors[i],24));
-                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1);lp.setMargins(dp(3),0,dp(3),0);
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1);lp.setMargins(dp(3),dp(3),dp(3),dp(3));
                 shades.addView(dot,lp);tap(dot,()->selectFace(faceIndex,rim,ix));
             }
         }
@@ -435,9 +464,9 @@ public class Home extends androidx.activity.ComponentActivity {
             text(body,"Na popisu pristupa obavijestima odaberi Watcher u osobnom profilu. Time dopuštaš čitanje obavijesti svih aplikacija tog profila. Na sat se šalje samo ono što odabereš.",15,MUTED);
             action(body,"Odobri pristup obavijestima",true,this::notificationAccess);
         }
-        section(body,"SVE APLIKACIJE");
+        
         text(body,mode<0?"Dosadašnji odabir izvora":MODES[mode],23,WHITE);
-        action(body,"Puni sadržaj svih aplikacija",access&&mode!=2,()->confirmContent("Vrijedi za postojeće i buduće aplikacije, osim iznimaka.",()->{
+        action(body,"Sve aplikacije · puni sadržaj",access&&mode!=2,()->confirmContent("Vrijedi za postojeće i buduće aplikacije, osim iznimaka.",()->{
             prefs.edit().putInt("default_mode",2).putBoolean("paused",false).apply();render();
         }));
         action(body,"Samo naslovi",false,()->{prefs.edit().putInt("default_mode",1).apply();render();});
@@ -445,7 +474,6 @@ public class Home extends androidx.activity.ComponentActivity {
         int count=0;for(String key:prefs.getAll().keySet())if(key.startsWith("mode:"))count++;
         action(body,"Aplikacije i iznimke   /   "+count,false,this::exceptions);
         action(body,paused?"Nastavi prosljeđivanje":"Pauziraj sve obavijesti",false,()->{prefs.edit().putBoolean("paused",!paused).apply();render();});
-        text(body,"Iznimke imaju prednost. Pauza se odnosi na obavijesti, ne na zasebni signal poziva. SMS i RCS stižu preko aplikacije za poruke.",14,MUTED);
         Switch screen=new Switch(this);screen.setText("Šalji i dok je zaslon uključen");screen.setTextColor(WHITE);screen.setMinHeight(dp(56));
         screen.setChecked(prefs.getBoolean("awake",true));screen.setOnCheckedChangeListener((v,on)->prefs.edit().putBoolean("awake",on).apply());body.addView(screen,-1,-2);
         section(body,"POZIVI I KONTAKTI");
@@ -494,13 +522,8 @@ public class Home extends androidx.activity.ComponentActivity {
                 sendBroadcast(new Intent("io.github.asxcro.watcher.RECONNECT").setPackage(getPackageName()));
                 info("Zatražena je obnova veza na čekanju.");
             });
-            section(body,"BRZI PRISTUP");
-            action(body,"Mjerenja, treninzi i karte",false,()->go(4));
-            action(body,"Studio brojčanika   /   104",false,()->go(1));
-            action(body,"Obavijesti i aplikacije",false,()->go(2));
-            action(body,"Pozivi, kontakti i baterija",false,()->go(3));
         }else if(page==1){
-            section(body,"STUDIO    /    "+(faceIndex*26+(rim==0?1:2+(rim-1)*5+tint))+" OD 104");
+            section(body,"STUDIO    /    "+(faceIndex*81+(rim==0?1:2+(rim-1)*10+tint))+" OD 324");
             text(body,LABELS[faceIndex],30,WHITE);
             body.addView(new Dial(faceIndex),-1,dp(226));
             LinearLayout strip=group(body,true);
@@ -516,8 +539,6 @@ public class Home extends androidx.activity.ComponentActivity {
             }
             action(body,"Prenesi na sat   ↗",true,()->install(faceName()));
             options(body);
-            text(body,"466 × 466   /   HWT   /   GT 3 PRO",13,SKY);
-            text(body,"Odabir mijenja samo pregled. Za instalaciju poveži sat i potvrdi prijenos u sljedećem koraku.",15,MUTED);
         }else if(page==4){data(body);
         }else if(page==2){
             messages(body);
@@ -528,9 +549,16 @@ public class Home extends androidx.activity.ComponentActivity {
             action(body,free?"Baterija bez ograničenja  ✓":"Dopusti rad u pozadini",!free,()->{if(free)details();else startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,Uri.parse("package:"+getPackageName())));});
             action(body,"Postavke uređaja   ↗",false,this::open);
             section(body,"POZIVI I KONTAKTI");
-            text(body,"Stanje poziva omogućuje signal bez čitanja zapisnika. Za prijenos odabranih kontakata dopusti čitanje imenika pa otvori Kontakte u postavkama sata.",15,MUTED);
             permission(body,"Stanje poziva","android.permission.READ_PHONE_STATE",8);
-            permission(body,"Čitanje imenika","android.permission.READ_CONTACTS",9);
+            permission(body,"Kontakti","android.permission.READ_CONTACTS",9);
+            boolean logAllowed=checkSelfPermission(android.Manifest.permission.READ_CALL_LOG)==0;
+            action(body,logAllowed?"Zapisnik poziva  ✓":"Prikaži tko zove",false,()->{
+                if(logAllowed){details();return;}
+                new AlertDialog.Builder(this).setTitle("Identifikacija pozivatelja")
+                    .setMessage("Android za dolazni broj može tražiti pristup zapisniku poziva. Watcher koristi broj samo za traženje imena u kontaktima. Ne učitava povijest poziva.")
+                    .setPositiveButton("Zatraži pristup",(dialog,id)->grants.launch(new String[]{android.Manifest.permission.READ_CALL_LOG}))
+                    .setNegativeButton("Odustani",null).show();
+            });
             action(body,"Dopuštenja u Androidu",false,this::details);
             GBDevice d=watch();
             if(d!=null){
@@ -540,7 +568,7 @@ public class Home extends androidx.activity.ComponentActivity {
                 action(body,"Sve postavke sata",false,()->DeviceSettingsActivity.start(this,d));
             }
             section(body,"WATCHER   /   1.0.5");
-            text(body,"AGPLv3   ·   Gadgetbridge 2026.11.1",13,MUTED);
+            text(body,"Watcher 1.0.6   ·   AGPLv3   ·   Gadgetbridge",13,MUTED);
         }
         gap(body,24);
         LinearLayout nav=group(null,!wide);nav.setBackground(shape(CARD,24));
@@ -550,12 +578,15 @@ public class Home extends androidx.activity.ComponentActivity {
         }else shell.addView(nav,-1,-2);
         for(int i:new int[]{0,4,1,2,3}){
             int target=i;LinearLayout cell=group(null,false);cell.setGravity(Gravity.CENTER);
-            cell.setPadding(0,dp(10),0,dp(9));cell.setSelected(page==i);
-            cell.addView(new Glyph(i),dp(24),dp(24));gap(cell,4);
-            cell.addView(label(TABS[i],12,i==page?LIME:MUTED));
+            cell.setPadding(0,dp(8),0,dp(8));cell.setSelected(page==i);
+            LinearLayout.LayoutParams iconBox=new LinearLayout.LayoutParams(dp(24),dp(24));iconBox.gravity=Gravity.CENTER_HORIZONTAL;
+            cell.addView(new Glyph(i),iconBox);gap(cell,3);
+            TextView caption=label(TABS[i],12,i==page?LIME:MUTED);
+            caption.setGravity(Gravity.CENTER);caption.setMaxLines(1);caption.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+            cell.addView(caption,-1,dp(20));
             cell.setContentDescription(TABS[i]);cell.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
             if(i==page)cell.setBackground(shape(0xff30372a,22));
-            if(wide)nav.addView(cell,new LinearLayout.LayoutParams(-1,0,1));else flex(nav,cell);
+            if(wide)nav.addView(cell,new LinearLayout.LayoutParams(-1,0,1));else nav.addView(cell,new LinearLayout.LayoutParams(0,dp(64),1));
             tap(cell,()->go(target));
         }
         setContentView(shell);restoreOffset();
