@@ -1,5 +1,16 @@
 package io.github.asxcro.watcher;
 
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
+import nodomain.freeyourgadget.gadgetbridge.model.RecordedDataTypes;
+import nodomain.freeyourgadget.gadgetbridge.activities.charts.ActivityChartsActivity;
+import nodomain.freeyourgadget.gadgetbridge.activities.workouts.WorkoutListActivity;
+import nodomain.freeyourgadget.gadgetbridge.activities.workouts.statistics.WorkoutStatisticsActivity;
+import nodomain.freeyourgadget.gadgetbridge.activities.maps.MapsSettingsActivity;
+import nodomain.freeyourgadget.gadgetbridge.activities.appmanager.AppManagerActivity;
+import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsActivity;
+import nodomain.freeyourgadget.gadgetbridge.activities.ConfigureContacts;
+import nodomain.freeyourgadget.gadgetbridge.activities.ConfigureAlarms;
 import android.app.*;
 import android.content.*;
 import android.graphics.*;
@@ -18,7 +29,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.install.FileInstallerActi
 import nodomain.freeyourgadget.gadgetbridge.externalevents.NotificationListener;
 
 public class Home extends androidx.activity.ComponentActivity {
-    final int[] offsets=new int[4];
+    final int[] offsets=new int[5];
     boolean transition;
     final androidx.activity.OnBackPressedCallback back=new androidx.activity.OnBackPressedCallback(false){
         @Override public void handleOnBackPressed(){ go(0); }
@@ -32,7 +43,7 @@ public class Home extends androidx.activity.ComponentActivity {
             WHITE=0xfff5f6fb, MUTED=0xffafb4c3;
     static final String[] FACES={"TitaniumMinimal","DigitalPro","SportGT","TacticalOLED"};
     static final String[] LABELS={"Titanium Minimal","Digital Pro","Sport GT","Tactical OLED"};
-    static final String[] TABS={"Sat","Studio","Poruke","Sustav"};
+    static final String[] TABS={"Sat","Studio","Poruke","Sustav","Podaci"};
     final Bitmap[] covers=new Bitmap[4];
     int page,faceIndex;
     TextView status,model,charge;
@@ -95,18 +106,19 @@ public class Home extends androidx.activity.ComponentActivity {
         gap(p,8);p.addView(t,-1,-2);tap(t,task);
     }
     Bitmap cover(int index){
-        if(covers[index]!=null)return covers[index];
-        try(ZipInputStream zip=new ZipInputStream(getAssets().open(FACES[index]+".hwt"))){
+        if(index>=0&&covers[index]!=null)return covers[index];
+        Bitmap result=null;
+        try(ZipInputStream zip=new ZipInputStream(getAssets().open((index<0?faceName():FACES[index])+".hwt"))){
             for(ZipEntry e;(e=zip.getNextEntry())!=null;)if(e.getName().equals("preview/cover.jpg")){
-                covers[index]=BitmapFactory.decodeStream(zip);break;
+                result=BitmapFactory.decodeStream(zip);break;
             }
         }catch(IOException ignored){}
-        return covers[index];
+        if(index>=0)covers[index]=result;return result;
     }
     class Dial extends View {
         final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
         final Bitmap image;
-        Dial(int index){super(Home.this);image=cover(index);setContentDescription("Pregled: "+LABELS[index]);}
+        Dial(int index){super(Home.this);image=cover(rim==0?index:-1);setContentDescription("Pregled: "+LABELS[index]);}
         void disc(Canvas c,int r,int color){paint.setColor(color);c.drawCircle(0,0,r,paint);}
         protected void onDraw(Canvas c){
             float scale=Math.min(getWidth()/320f,getHeight()/266f);
@@ -146,6 +158,7 @@ public class Home extends androidx.activity.ComponentActivity {
             if(type==0){c.drawCircle(12,12,7,p);c.drawLine(9,2,15,2,p);c.drawLine(9,22,15,22,p);c.drawLine(12,12,15,9,p);}
             if(type==1)for(int x:new int[]{3,14})for(int y:new int[]{3,14})c.drawRoundRect(x,y,x+7,y+7,2,2,p);
             if(type==2){c.drawRoundRect(3,4,21,18,6,6,p);c.drawLine(9,18,6,21,p);c.drawLine(8,11,16,11,p);}
+            if(type==4){c.drawLine(4,19,4,12,p);c.drawLine(12,19,12,4,p);c.drawLine(20,19,20,8,p);}
             if(type==3)for(int y:new int[]{7,17}){int x=y==7?8:16;c.drawLine(3,y,x-3,y,p);c.drawCircle(x,y,3,p);c.drawLine(x+3,y,21,y,p);}
         }
     }
@@ -154,14 +167,175 @@ public class Home extends androidx.activity.ComponentActivity {
     void details(){startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}
     void install(String name){
         File dir=new File(getCacheDir(),"raw");dir.mkdirs();
-        File file=new File(dir,name+".hwt");
-        try(InputStream in=getAssets().open(file.getName());OutputStream out=new FileOutputStream(file)){
+        File file=new File(dir,new File(name).getName()+".hwt");
+        try(InputStream in=getAssets().open(name+".hwt");OutputStream out=new FileOutputStream(file)){
             byte[] buf=new byte[8192];int n;while((n=in.read(buf))>0)out.write(buf,0,n);
         }catch(IOException e){info("Brojčanik se ne može pripremiti.");return;}
         Uri u=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".screenshot_provider",file);
         startActivity(new Intent(this,FileInstallerActivity.class).setAction(Intent.ACTION_VIEW).setData(u));
     }
 
+    GBDevice watch(){
+        GBDevice saved=null;
+        for(GBDevice d:GBApplication.app().getDeviceManager().getDevices()){
+            if(d.isInitialized())return d;
+            if(saved==null)saved=d;
+        }
+        return saved;
+    }
+    void launch(Class<?> type,GBDevice d){
+        startActivity(new Intent(this,type).putExtra(GBDevice.EXTRA_DEVICE,d));
+    }
+    void data(LinearLayout p){
+        text(p,"Aktivnost",32,WHITE);
+        GBDevice d=watch();
+        if(d==null){
+            text(p,"Dodaj sat za sinkronizaciju mjerenja i treninga.",16,MUTED);
+            action(p,"Poveži sat",true,this::open);
+        }else{
+            DeviceCoordinator c=d.getDeviceCoordinator();
+            text(p,d.getAliasOrName(),15,SKY);
+            if(d.isInitialized()&&c.supportsDataFetching(d)){
+                action(p,"Sinkroniziraj podatke",true,()->{
+                    GBApplication.deviceService(d).onFetchRecordedData(RecordedDataTypes.TYPE_SYNC | RecordedDataTypes.TYPE_WORKOUTS);
+                    info("Sinkronizacija je zatražena. Nakon prijenosa osvježi pregled.");
+                });
+            }else action(p,"Uređaji i povezivanje",true,this::open);
+            section(p,"ZADNJA MJERENJA");
+            TextView snapshot=text(p,"Učitavam lokalne podatke…",15,WHITE);
+            snapshot.setBackground(shape(CARD,20));snapshot.setPadding(dp(18),dp(15),dp(18),dp(15));
+            snapshot.setLineSpacing(dp(2),1.1f);
+            readSamples(d,snapshot);
+            action(p,"Osvježi pregled",false,()->readSamples(d,snapshot));
+            if(c.supportsActivityTracking(d)||c.supportsCharts(d))
+                action(p,"Grafikoni i spavanje   ↗",false,()->launch(ActivityChartsActivity.class,d));
+            section(p,"TRENINZI I RUTE");
+            if(c.supportsRecordedActivities(d)){
+                action(p,"Treninzi i GPS tragovi   ↗",false,()->launch(WorkoutListActivity.class,d));
+                action(p,"Statistika treninga   ↗",false,()->launch(WorkoutStatisticsActivity.class,d));
+            }
+            text(p,"Za pregled rute otvori trening s GPS zapisom. Podloge se učitavaju iz lokalnih datoteka .map.",14,MUTED);
+        }
+        action(p,"Izvanmrežne karte   ↗",false,()->startActivity(new Intent(this,MapsSettingsActivity.class)));
+        if(d==null)return;
+        DeviceCoordinator c=d.getDeviceCoordinator();
+        section(p,"FUNKCIJE UPRAVLJAČKOG PROGRAMA");
+        java.util.ArrayList<String> features=new java.util.ArrayList<>();
+        if(c.supportsActivityTracking(d))features.add("Aktivnost");
+        if(c.supportsActiveCalories(d))features.add("Kalorije");
+        if(c.supportsActivityDistance(d))features.add("Udaljenost");
+        if(c.supportsHeartRateMeasurement(d))features.add("Puls");
+        if(c.supportsSpo2(d))features.add("SpO₂");
+        if(c.supportsStressMeasurement(d))features.add("Stres");
+        if(c.supportsTemperatureMeasurement(d))features.add("Temperatura");
+        if(c.supportsHrvMeasurement(d))features.add("HRV");
+        if(c.supportsSleepMeasurement(d))features.add("San");
+        if(c.supportsRemSleep(d))features.add("REM");
+        if(c.supportsSleepScore(d))features.add("Ocjena sna");
+        if(c.supportsVO2Max(d))features.add("VO₂ max");
+        if(c.supportsNavigation(d))features.add("Navigacija");
+        if(c.supportsGpsSharing(d))features.add("Dijeljenje GPS-a");
+        if(c.supportsMusicInfo(d))features.add("Glazba");
+        if(c.supportsFindDevice(d))features.add("Traženje sata");
+        if(c.supportsCalendarEvents(d))features.add("Kalendar");
+        if(c.supportsPhoneCalls(d))features.add("Pozivi");
+        text(p,String.join("   ·   ",features),15,WHITE);
+        text(p,"Dostupnost mjerenja ovisi o postavkama sata i firmwareu. Prikazani su spremljeni podaci.",14,MUTED);
+        action(p,"Sve postavke sata   ↗",false,()->DeviceSettingsActivity.start(this,d));
+    }
+    final java.util.concurrent.ExecutorService worker=java.util.concurrent.Executors.newSingleThreadExecutor();
+    String when(long ms){return new java.text.SimpleDateFormat("dd.MM. HH:mm",java.util.Locale.getDefault()).format(new java.util.Date(ms));}
+    void readSamples(GBDevice d,TextView target){
+        worker.execute(()->{
+            StringBuilder rows=new StringBuilder();
+            try(DBHandler db=GBApplication.acquireDbReadOnly()){
+                DeviceCoordinator c=d.getDeviceCoordinator();
+                var session=db.getDaoSession();
+                try{
+                    int now=(int)(System.currentTimeMillis()/1000);
+                    java.util.Calendar day=java.util.Calendar.getInstance();
+                    day.set(java.util.Calendar.HOUR_OF_DAY,0);day.set(java.util.Calendar.MINUTE,0);day.set(java.util.Calendar.SECOND,0);
+                    int start=(int)(day.getTimeInMillis()/1000);
+                    int steps=0,pulse=0,time=0;
+                    boolean hasSteps=false;
+                    for(var a:c.getSampleProvider(d,session).getAllActivitySamples(now-86400,now)){
+                        if(a.getTimestamp()>=start&&a.getSteps()>=0){steps+=a.getSteps();hasSteps=true;}
+                        if(a.getTimestamp()>time&&a.getHeartRate()>0&&a.getHeartRate()<255){pulse=a.getHeartRate();time=a.getTimestamp();}
+                    }
+                    if(hasSteps)rows.append("Koraci danas    ").append(steps).append("\n");
+                    if(time>0)rows.append("Puls    ").append(pulse).append(" /min   ·   ").append(when(time*1000L)).append("\n");
+                }catch(RuntimeException ignored){}
+                try{
+                    var x=c.getSpo2SampleProvider(d,session).getLatestSample();
+                    if(x!=null&&x.getSpo2()>0&&x.getSpo2()<=100)rows.append("SpO₂    ").append(x.getSpo2()).append(" %   ·   ").append(when(x.getTimestamp())).append("\n");
+                }catch(RuntimeException ignored){}
+                try{
+                    var x=c.getStressSampleProvider(d,session).getLatestSample();
+                    if(x!=null&&x.getStress()>=0&&x.getStress()<=100)rows.append("Stres    ").append(x.getStress()).append("   ·   ").append(when(x.getTimestamp())).append("\n");
+                }catch(RuntimeException ignored){}
+                try{
+                    var x=c.getTemperatureSampleProvider(d,session).getLatestSample();
+                    if(x!=null&&Float.isFinite(x.getTemperature())&&x.getTemperature()>0)rows.append("Temperatura    ").append(String.format(java.util.Locale.getDefault(),"%.1f °C",x.getTemperature())).append("   ·   ").append(when(x.getTimestamp())).append("\n");
+                }catch(RuntimeException ignored){}
+                try{
+                    var x=c.getHrvValueSampleProvider(d,session).getLatestSample();
+                    if(x!=null&&x.getValue()>0)rows.append("HRV    ").append(x.getValue()).append(" ms   ·   ").append(when(x.getTimestamp())).append("\n");
+                }catch(RuntimeException ignored){}
+            }catch(Exception e){rows.append("Lokalni podaci trenutačno nisu dostupni.");}
+            String result=rows.length()==0?"Nema spremljenih mjerenja. Pokreni sinkronizaciju.":rows.toString().trim();
+            runOnUiThread(()->{if(!isDestroyed())target.setText(result);});
+        });
+    }
+    int rim,tint;
+    String faceName(){
+        return rim==0?FACES[faceIndex]:"studio/W"+(faceIndex+1)+rim+(tint+1);
+    }
+    void selectFace(int family,int design,int tone){
+        rememberOffset();transition=true;faceIndex=family;rim=design;tint=tone;
+        getSharedPreferences("studio",0).edit().putInt("preview",family).putInt("rim",design).putInt("tint",tone).apply();
+        render();
+    }
+    void options(LinearLayout p){
+        String[] edges={"Izvorni","Indeksi","Lukovi","Točke","Sektori","Strelice"};
+        String[] tones={"Limeta","Iris","Koralj","Led","Jantar"};
+        int[] colors={LIME,0xffac9dff,0xffff735c,0xff4de1f5,0xffffbe5e};
+        section(p,"RUB   /   "+edges[rim]);
+        LinearLayout row=null;
+        for(int i=0;i<6;i++){
+            int ix=i;
+            if(i%3==0)row=group(p,true);
+            TextView t=label(edges[i],14,rim==i?INK:WHITE);
+            t.setBackground(shape(rim==i?SKY:CARD,16));t.setGravity(Gravity.CENTER);
+            t.setMinHeight(dp(48));t.setSelected(rim==i);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(2),dp(3),dp(2),dp(3));
+            row.addView(t,lp);tap(t,()->selectFace(faceIndex,ix,tint));
+        }
+        if(rim>0){
+            section(p,"BOJA   /   "+tones[tint]);
+            LinearLayout shades=group(p,true);
+            for(int i=0;i<5;i++){
+                int ix=i;TextView dot=label(i==tint?"✓":"",20,INK);
+                dot.setGravity(Gravity.CENTER);dot.setContentDescription(tones[i]);dot.setSelected(i==tint);
+                dot.setBackground(shape(colors[i],24));
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1);lp.setMargins(dp(3),0,dp(3),0);
+                shades.addView(dot,lp);tap(dot,()->selectFace(faceIndex,rim,ix));
+            }
+        }
+        GBDevice d=watch();
+        if(d!=null&&d.getDeviceCoordinator().supportsWatchfaceManagement(d))
+            action(p,"Brojčanici na satu   ↗",false,()->launch(AppManagerActivity.class,d));
+        action(p,"Otvori drugi HWT   +",false,()->pick.launch(new String[]{"*/*"}));
+    }
+    final androidx.activity.result.ActivityResultLauncher<String[]> pick=registerForActivityResult(
+        new androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),uri->{
+            if(uri==null)return;
+            try(android.database.Cursor cursor=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){
+                if(cursor==null||!cursor.moveToFirst()||cursor.getString(0)==null||!cursor.getString(0).toLowerCase(java.util.Locale.ROOT).endsWith(".hwt")){
+                    info("Odaberi datoteku s nastavkom .hwt.");return;
+                }
+                startActivity(new Intent(this,FileInstallerActivity.class).setAction(Intent.ACTION_VIEW).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+            }catch(RuntimeException e){info("Ne mogu otvoriti brojčanik.");}
+        });
     void go(int target){if(page==target){scroll.smoothScrollTo(0,0);return;}rememberOffset();page=target;transition=true;render();}
     void render(){
         back.setEnabled(page!=0);
@@ -195,11 +369,12 @@ public class Home extends androidx.activity.ComponentActivity {
                 info("Zatražena je obnova veza na čekanju.");
             });
             section(body,"BRZI PRISTUP");
-            action(body,"Studio brojčanika   /   04",false,()->go(1));
+            action(body,"Mjerenja, treninzi i karte",false,()->go(4));
+            action(body,"Studio brojčanika   /   104",false,()->go(1));
             action(body,"Obavijesti i aplikacije",false,()->go(2));
             action(body,"Pozivi, kontakti i baterija",false,()->go(3));
         }else if(page==1){
-            section(body,"STUDIO     /     0"+(faceIndex+1)+"   OD   04");
+            section(body,"STUDIO    /    "+(faceIndex*26+(rim==0?1:2+(rim-1)*5+tint))+" OD 104");
             text(body,LABELS[faceIndex],30,WHITE);
             body.addView(new Dial(faceIndex),-1,dp(226));
             LinearLayout strip=group(body,true);
@@ -211,11 +386,13 @@ public class Home extends androidx.activity.ComponentActivity {
                 item.setBackground(bg);item.setPadding(dp(7),dp(7),dp(7),dp(7));
                 LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(72),1);
                 lp.setMargins(dp(3),dp(4),dp(3),dp(4));strip.addView(item,lp);
-                tap(item,()->{rememberOffset();transition=true;faceIndex=choice;getSharedPreferences("studio",0).edit().putInt("preview",choice).apply();render();});
+                tap(item,()->selectFace(choice,rim,tint));
             }
-            action(body,"Prenesi na sat   ↗",true,()->install(FACES[faceIndex]));
+            action(body,"Prenesi na sat   ↗",true,()->install(faceName()));
+            options(body);
             text(body,"466 × 466   /   HWT   /   GT 3 PRO",13,SKY);
             text(body,"Odabir mijenja samo pregled. Za instalaciju poveži sat i potvrdi prijenos u sljedećem koraku.",15,MUTED);
+        }else if(page==4){data(body);
         }else if(page==2){
             text(body,"Obavijesti",32,WHITE);
             ComponentName listener=new ComponentName(this,NotificationListener.class);
@@ -249,7 +426,14 @@ public class Home extends androidx.activity.ComponentActivity {
             permission(body,"Stanje poziva","android.permission.READ_PHONE_STATE",8);
             permission(body,"Čitanje imenika","android.permission.READ_CONTACTS",9);
             action(body,"Dopuštenja u Androidu",false,this::details);
-            section(body,"WATCHER   /   1.0.2");
+            GBDevice d=watch();
+            if(d!=null){
+                DeviceCoordinator c=d.getDeviceCoordinator();
+                if(c.getContactsSlotCount(d)>0)action(body,"Kontakti na satu",false,()->launch(ConfigureContacts.class,d));
+                if(c.getAlarmSlotCount(d)>0)action(body,"Alarmi",false,()->launch(ConfigureAlarms.class,d));
+                action(body,"Sve postavke sata",false,()->DeviceSettingsActivity.start(this,d));
+            }
+            section(body,"WATCHER   /   1.0.3");
             text(body,"AGPLv3   ·   Gadgetbridge 2026.11.1",13,MUTED);
         }
         gap(body,24);
@@ -258,7 +442,7 @@ public class Home extends androidx.activity.ComponentActivity {
             LinearLayout.LayoutParams rail=new LinearLayout.LayoutParams(dp(96),-1);
             rail.setMarginEnd(dp(18));shell.addView(nav,0,rail);
         }else shell.addView(nav,-1,-2);
-        for(int i=0;i<TABS.length;i++){
+        for(int i:new int[]{0,4,1,2,3}){
             int target=i;LinearLayout cell=group(null,false);cell.setGravity(Gravity.CENTER);
             cell.setPadding(0,dp(10),0,dp(9));cell.setSelected(page==i);
             cell.addView(new Glyph(i),dp(24),dp(24));gap(cell,4);
@@ -281,11 +465,12 @@ public class Home extends androidx.activity.ComponentActivity {
     protected void onCreate(Bundle b){
         super.onCreate(b);
         getOnBackPressedDispatcher().addCallback(this,back);
-        if(b!=null){page=b.getInt("page");int[] saved=b.getIntArray("offsets");if(saved!=null)System.arraycopy(saved,0,offsets,0,4);}
+        if(b!=null){page=b.getInt("page");int[] saved=b.getIntArray("offsets");if(saved!=null)System.arraycopy(saved,0,offsets,0,Math.min(saved.length,offsets.length));}
+        rim=getSharedPreferences("studio",0).getInt("rim",0);tint=getSharedPreferences("studio",0).getInt("tint",0);
         faceIndex=getSharedPreferences("studio",0).getInt("preview",0);
     }
     protected void onSaveInstanceState(Bundle b){rememberOffset();b.putIntArray("offsets",offsets);b.putInt("page",page);super.onSaveInstanceState(b);}
     protected void onResume(){super.onResume();render();}
     protected void onPause(){rememberOffset();timer.removeCallbacks(tick);super.onPause();}
-    protected void onDestroy(){timer.removeCallbacksAndMessages(null);super.onDestroy();}
+    protected void onDestroy(){worker.shutdownNow();timer.removeCallbacksAndMessages(null);super.onDestroy();}
 }
