@@ -8,7 +8,7 @@ android = "{http://schemas.android.com/apk/res/android}"
 tools = "{http://schemas.android.com/tools}"
 doc = ET.parse(root / "AndroidManifest.xml")
 permissions = {p.get(android+"name") for p in doc.findall("uses-permission") if p.get(tools+"node") != "remove"}
-for name in ["INTERNET","READ_SMS","SEND_SMS","RECEIVE_SMS","READ_CALL_LOG","QUERY_ALL_PACKAGES"]:
+for name in ["INTERNET","READ_SMS","SEND_SMS","RECEIVE_SMS","WRITE_CALL_LOG","QUERY_ALL_PACKAGES"]:
     assert "android.permission."+name not in permissions, name
 assert len([c for c in doc.find("application").iter("category") if c.get(android+"name")=="android.intent.category.LAUNCHER"]) == 1
 for name in ["DigitalPro","TitaniumMinimal","TacticalOLED","SportGT"]:
@@ -48,3 +48,6 @@ assert any(service.get(android+"permission") == "android.permission.BIND_NOTIFIC
            and service.get(android+"name","").endswith(".externalevents.NotificationListener")
            for service in doc.iter("service"))
 print("Watcher notification access routes verified.")
+
+assert "android.permission.READ_CALL_LOG" in permissions
+assert "CallLog.Calls" not in (java / "io/github/asxcro/watcher/CallerIdentity.java").read_text()
