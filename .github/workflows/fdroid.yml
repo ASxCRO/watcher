@@ -1,0 +1,152 @@
+name: Watcher F-Droid
+on:
+  push:
+    branches: [master]
+    paths: ['.github/workflows/fdroid.yml']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Oznaka stabilnog izdanja za ponovnu izgradnju kataloga
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: watcher-fdroid
+  cancel-in-progress: false
+jobs:
+  index:
+    if: github.repository == 'ASxCRO/watcher' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions:
+      contents: write
+    environment: release
+    env:
+      VERSION: ${{ inputs.version || 'preview-7-1' }}
+      LIVE: ${{ inputs.version != '' }}
+    steps:
+      - name: Pripremi alate
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet fdroidserver==2.4.6 qrcode
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          echo "$tools" >> "$GITHUB_PATH"
+      - name: Provjeri izdanje i identitet aplikacije
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED: ${{ vars.WATCHER_APK_SHA256 }}
+        run: |
+          set -euo pipefail
+          if [[ "$LIVE" == true ]]; then
+            [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            [[ "$EXPECTED" =~ ^[0-9a-fA-F]{64}$ ]]
+            test "$(gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq .isPrerelease)" = false
+          fi
+          gh release download "$VERSION" --repo "$GITHUB_REPOSITORY" -p Watcher.apk -p SHA256SUMS
+          grep -Ex '[0-9a-f]{64}  Watcher.apk' SHA256SUMS | sha256sum -c -
+          apksigner verify --print-certs Watcher.apk > cert.txt
+          if [[ "$LIVE" == true ]]; then
+            test "$(awk '/^Signer #1 certificate SHA-256 digest:/ {print $NF}' cert.txt)" = "${EXPECTED,,}"
+          fi
+          aapt2 dump badging Watcher.apk > apk.txt
+          grep -F "package: name='io.github.asxcro.watcher'" apk.txt
+          mkdir -p repo metadata
+          mv Watcher.apk repo/
+          cat > metadata/io.github.asxcro.watcher.yml <<'EOF'
+          Categories:
+            - Connectivity
+          License: AGPL-3.0-only
+          Name: Watcher
+          Summary: Lokalno upravljanje satom Huawei Watch GT 3 Pro
+          Description: |
+            Četiri brojčanika, uparivanje preko Bluetootha i odabir naslova obavijesti.
+            Neslužbena izvedenica projekta Gadgetbridge.
+          SourceCode: https://github.com/ASxCRO/watcher
+          IssueTracker: https://github.com/ASxCRO/watcher/issues
+          EOF
+      - name: Potpiši katalog i provjeri potpis
+        env:
+          KEY: ${{ secrets.WATCHER_REPO_KEYSTORE }}
+          PW: ${{ secrets.WATCHER_REPO_PASSWORD }}
+          EXPECTED: ${{ vars.WATCHER_INDEX_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'rm -f config.yml index.p12' EXIT
+          if [[ "$LIVE" == true ]]; then
+            test -n "$KEY" && test -n "$PW" || exit 1
+            printf %s "$KEY" | base64 -d > index.p12
+          else
+            PW=$(openssl rand -hex 32); export PW
+            keytool -genkeypair -storetype PKCS12 -keystore index.p12 -alias watcherindex -storepass:env PW -keypass:env PW -dname "CN=Watcher Test" -keyalg RSA -keysize 3072 -validity 10
+          fi
+          fp=$(keytool -exportcert -alias watcherindex -keystore index.p12 -storepass:env PW | openssl dgst -sha256 -r | cut -d' ' -f1)
+          if [[ "$LIVE" == true ]]; then test "$fp" = "${EXPECTED,,}"; fi
+          url="https://raw.githubusercontent.com/ASxCRO/watcher/fdroid/repo"
+          cat > config.yml <<EOF
+          repo_url: $url
+          repo_name: Watcher
+          repo_description: Neslužbeni katalog aplikacije Watcher
+          repo_keyalias: watcherindex
+          keystore: index.p12
+          keystorepass: {env: PW}
+          keypass: {env: PW}
+          sdk_path: $ANDROID_HOME
+          EOF
+          fdroid update --pretty --rename-apks
+          for jar in repo/entry.jar repo/index-v1.jar; do
+            jarsigner -J-Duser.language=en -verify "$jar" > result.txt
+            grep -q 'jar verified' result.txt
+            got=$(keytool -printcert -jarfile "$jar" -rfc | openssl x509 -outform DER | openssl dgst -sha256 -r | cut -d' ' -f1)
+            test "$got" = "$fp"
+          done
+          python - <<'PY'
+          import json,hashlib,pathlib
+          p=pathlib.Path('repo')
+          data=json.loads((p/'index-v2.json').read_text())
+          versions=data['packages']['io.github.asxcro.watcher']['versions']
+          assert len(versions)==1
+          info=next(iter(versions.values()))['file']
+          apk=(p/info['name'].lstrip('/'))
+          assert hashlib.sha256(apk.read_bytes()).hexdigest()==info['sha256']
+          PY
+          printf '%s?fingerprint=%s\n' "$url" "${fp^^}" > address.txt
+          python -c 'import qrcode; qrcode.make(open("address.txt").read().strip()).save("qr.png")'
+      - name: Objavi provjereni katalog
+        if: inputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git init -b fdroid catalog
+          cd catalog
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          gh auth setup-git
+          if git ls-remote --exit-code origin refs/heads/fdroid; then
+            git fetch --depth=1 origin fdroid
+            git reset --mixed FETCH_HEAD
+            old=$(git show HEAD:address.txt)
+            test "$old" = "$(cat ../address.txt)"
+            git show HEAD:repo/index-v2.json > ../old.json
+            python - <<'PY'
+          import json
+          def code(path):
+              return max(v['manifest']['versionCode'] for v in json.load(open(path))['packages']['io.github.asxcro.watcher']['versions'].values())
+          assert code('../repo/index-v2.json') >= code('../old.json')
+          PY
+          fi
+          cp -r ../repo ../address.txt ../qr.png .
+          git add -A
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Watcher $VERSION"
+          git push origin HEAD:refs/heads/fdroid
+          cat address.txt >> "$GITHUB_STEP_SUMMARY"
