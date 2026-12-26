@@ -1,0 +1,81 @@
+name: Watcher Android
+on:
+  push:
+    branches: [master, main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
+      - run: bash watcher-tests/check.sh
+      - run: ./gradlew --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process :app:assembleMainlineDebug
+      - name: Provjeri dozvole u APK-u
+        run: |
+          APK=$(find app/build/outputs/apk/mainline/debug -name '*.apk' -print -quit)
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump permissions "$APK" > permissions.txt
+          if grep -E 'android.permission.(INTERNET|RECEIVE_SMS|READ_SMS|SEND_SMS|READ_CALL_LOG|QUERY_ALL_PACKAGES)' permissions.txt; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: watcher-test
+          path: |
+            app/build/outputs/apk/mainline/debug/*.apk
+            permissions.txt
+      - if: startsWith(github.ref, 'refs/tags/v')
+        run: ./gradlew --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process :app:assembleMainlineRelease
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned
+          path: app/build/outputs/apk/mainline/release/*.apk
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    environment: release
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned
+      - name: Potpiši i provjeri
+        env:
+          STORE: ${{ secrets.WATCHER_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.WATCHER_STORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.WATCHER_KEY_PASSWORD }}
+          ALIAS: ${{ secrets.WATCHER_ALIAS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/watcher.jks"
+          trap 'rm -f "$key"' EXIT
+          test -n "$STORE"
+          printf %s "$STORE" | base64 -d > "$key"
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          apk=$(find . -name '*.apk' -print -quit)
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias "$ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out Watcher.apk "$apk"
+          "$tools/apksigner" verify --verbose Watcher.apk
+          "$tools/aapt2" dump permissions Watcher.apk > permissions.txt
+          if grep -E 'android.permission.(INTERNET|RECEIVE_SMS|READ_SMS|SEND_SMS|READ_CALL_LOG|QUERY_ALL_PACKAGES)' permissions.txt; then exit 1; fi
+          sha256sum Watcher.apk > SHA256SUMS
+      - name: Objavi izdanje
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" Watcher.apk SHA256SUMS permissions.txt --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
