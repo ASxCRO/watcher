@@ -144,8 +144,8 @@ android {
         minSdk = 30
 
         // Note: always bump BOTH versionCode and versionName!
-        versionName "1.0.2"
-        versionCode 302
+        versionName "1.0.3"
+        versionCode 303
         vectorDrawables.useSupportLibrary = true
         buildConfigField "String", "GIT_HASH_SHORT", "\"${getGitHashShort()}\""
         buildConfigField "String", "GIT_DIRTY_STATUS", "\"${getGitDirtyFlag()}\""
