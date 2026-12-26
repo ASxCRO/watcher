@@ -70,9 +70,11 @@ jobs:
           fi
           gh release download "$VERSION" --repo "$GITHUB_REPOSITORY" -p Watcher.apk -p SHA256SUMS
           grep -Ex '[0-9a-f]{64}  Watcher.apk' SHA256SUMS | sha256sum -c -
-          apksigner verify --print-certs Watcher.apk > cert.txt
+          apksigner verify --print-certs-pem Watcher.apk > cert.txt
+          digest=$(openssl x509 -in cert.txt -outform DER | sha256sum | cut -d' ' -f1)
+          echo "APK SHA256 (certificate): $digest"
           if [[ "$LIVE" == true ]]; then
-            test "$(awk '/^Signer #1 certificate SHA-256 digest:/ {print $NF}' cert.txt)" = "${EXPECTED,,}"
+            test "$digest" = "${EXPECTED,,}"
           fi
           aapt2 dump badging Watcher.apk > apk.txt
           grep -F "package: name='io.github.asxcro.watcher'" apk.txt
