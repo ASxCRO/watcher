@@ -109,16 +109,16 @@ class DiscoveryRequirementsActivity : AbstractGBActivity() {
 
             Requirement.PERMISSIONS_GRANTED -> show(
                 icon = R.drawable.ic_shield,
-                title = R.string.first_start_permissions_title,
-                text = R.string.discovery_requirements_permissions_text,
+                title = R.string.watcher_discovery_title,
+                text = if (android.os.Build.VERSION.SDK_INT >= 31) R.string.watcher_discovery_nearby else R.string.watcher_discovery_legacy,
                 primary = if (permissionsPermanentlyDenied) {
-                    R.string.contact_picker_open_settings to {
+                    R.string.watcher_discovery_settings to {
                         openSettings(
                             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri())
                         )
                     }
                 } else {
-                    R.string.first_start_permissions_request_button to {
+                    R.string.watcher_discovery_request to {
                         permissionsLauncher.launch(DiscoveryRequirements.permissions.toTypedArray())
                     }
                 },
