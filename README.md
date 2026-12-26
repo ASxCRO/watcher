@@ -36,7 +36,13 @@ Kad je repozitorij javan, prelazak na javnu vidljivost, promjena koda na grani m
 
 Bez tajni se za svako testno izdanje stvara zaseban jednokratni ključ. Android ne dopušta nadogradnju između različitih potpisa. Uklanjanjem stare instalacije gube se lokalni podaci. Za redovite nadogradnje postavi trajni ključ prije prve instalacije.
 
-### Prvi trajni potpis
+### Prvi trajni potpis s mobitela
+
+Samo za prvi put bez postojećih ključeva. Vlasnik može izraditi kratkotrajni fine-grained token ograničen na ASxCRO/watcher s pravom Environments (Read and write) i spremiti ga kao WATCHER_SETUP_TOKEN u Settings → Environments → release → Environment secrets. Na grani master ručno pokreni [Watcher - aktivacija](https://github.com/ASxCRO/watcher/actions/workflows/bootstrap.yml). Nakon izvršavanja opozovi token u GitHub postavkama čak i ako postupak ne uspije. Ako je ostao u okruženju, ukloni samo WATCHER_SETUP_TOKEN.
+
+Ovaj način nema neovisnu sigurnosnu kopiju. Gubitak tajni može onemogućiti buduće nadogradnje. Ako postavljanje djelomično uspije, provjeri korak koji je stao prije bilo kakve izmjene. Za izdavanje s već postavljenim ključevima koristi Watcher Android.
+
+### Alternativa s lokalnom sigurnosnom kopijom
 
 Vlasnik projekta na Linuxu treba JDK 21, OpenSSL, Git i GitHub CLI s pravom upravljanja tajnama okruženja release i pokretanja workflowa. U vlastitoj provjerenoj kopiji repozitorija pokreni:
 
