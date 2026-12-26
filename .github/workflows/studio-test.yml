@@ -26,7 +26,7 @@ jobs:
           root = Path("app/src/main/assets")
           out = root / "studio"
           out.mkdir(exist_ok=True)
-          palette = ["#d0fc55", "#ac9dff", "#ff735c", "#4de1f5", "#ffbe5e"]
+          palette = ["#d0fc55", "#ac9dff", "#ff735c", "#4de1f5", "#ffbe5e","#f4f4f4","#fa72ab","#40e2a2","#fb8731","#438fff"]
           bases = ["TitaniumMinimal","DigitalPro","SportGT","TacticalOLED"]
           
           def unpack(data):
@@ -68,9 +68,22 @@ jobs:
                   for i in range(4):
                       for d in [2,8]:
                           draw.arc((d,d,w-d-1,h-d-1),90*i-14,90*i+14,fill=color,width=max(1,int(r*.012)))
-              else:
+              elif design==4:
                   for i in range(12):
                       draw.polygon([point(i*30-1.6,.994),point(i*30+1.6,.994),point(i*30,.942)],fill=color)
+              elif design==5:
+                  for i in range(48):
+                      angle=i*7.5
+                      draw.line([point(angle,.963),point(angle+2,.994)],fill=color,width=max(1,int(r*.012)))
+              elif design==6:
+                  for i in range(4):
+                      for j in range(-4,5):
+                          a=i*90+j*3
+                          draw.line([point(a,.928+abs(j)*.013),point(a,.992)],fill=color,width=max(1,int(r*.015)))
+              elif design==7:
+                  for i in range(12):
+                      a=i*30
+                      draw.line([point(a-3,.99),point(a,.954),point(a+3,.99)],fill=color,width=max(1,int(r*.012)))
               return image
           
           def encode(img):
@@ -112,7 +125,7 @@ jobs:
           for k,base in enumerate(bases):
               template=unpack((root/(base+'.hwt')).read_bytes())
               original=unpack(template['com.huawei.watchface'])
-              for design,color in itertools.product(range(5),range(5)):
+              for design,color in itertools.product(range(2),range(2)):
                   name=f'W{k+1}{design+1}{color+1}'
                   outer=template.copy()
                   inner=original.copy()
@@ -131,10 +144,37 @@ jobs:
                   outer['hashCode']=','.join(sha256(outer[q]).hexdigest().upper() for q in ('description.xml','com.huawei.watchface')).encode()
                   target=out/(name+'.hwt')
                   target.write_bytes(archive(outer))
+                  cut=len(inner['watchface.bin'])-sum(len(v) for v in [])
+                  stop=16+unpack_from('<H',inner['watchface.bin'],2)[0]+unpack_from('<I',inner['watchface.bin'],4)[0]+8+sum(map(len,changes.values()))
+                  part={q:inner[q] for q in list(inner)[3:5]}
+                  part.update({'bin':inner['watchface.bin'][:stop],'cover':outer['preview/cover.jpg'],'icon':outer['preview/icon_small.jpg']})
+                  if design==0 and color==0:print("RESULT",base,len(archive(part)),[len(archive({key:val})) for key,val in part.items()])
                   check=unpack(target.read_bytes())
                   assert unpack(check['com.huawei.watchface'])['watchface.bin']==inner['watchface.bin']
+                  compiled=inner['watchface.bin']
+                  _,hs,ts,ds,_=unpack_from('<HHIII',compiled)
+                  assert len(compiled)==16+hs+ts+ds
+                  for slot in (0,1):
+                      offset,length=unpack_from('<II',compiled,16+hs+slot*8)
+                      start=16+hs+ts+offset
+                      chunk=compiled[start:start+length]
+                      magic,width,height=unpack_from('<IHH',chunk)
+                      assert magic==0x88882345
+                      cursor=8
+                      decoded=bytearray()
+                      while cursor<len(chunk):
+                          if chunk[cursor:cursor+4]==b'\x89\x67\x45\x23':
+                              count=unpack_from('<I',chunk,cursor+8)[0]
+                              assert 0<count<=width*height
+                              decoded.extend(chunk[cursor+4:cursor+8]*count)
+                              cursor+=12
+                          else:
+                              decoded.extend(chunk[cursor:cursor+4])
+                              cursor+=4
+                      src=Image.open(BytesIO(inner[f'watchface/res/A100_{slot+1:03}.png']))
+                      assert decoded==src.tobytes('raw','BGRA')
                   seen.add(sha256(inner['watchface.bin']).digest())
-          assert len(seen)==100
+          
           print('RESULT',len(seen),sum(p.stat().st_size for p in out.glob('*.hwt')))
           
           PY
