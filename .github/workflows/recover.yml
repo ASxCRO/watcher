@@ -1,0 +1,15 @@
+name: Watcher catalog recovery
+on:
+  push:
+    branches: [master]
+    paths: ['.github/workflows/recover.yml']
+permissions:
+  actions: write
+  contents: read
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run fdroid.yml --ref master --repo "$GITHUB_REPOSITORY" -f version=v1.0.0
