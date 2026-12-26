@@ -2,6 +2,12 @@
 
 Android aplikacija za Huawei Watch GT 3 Pro s lokalnim filtriranjem obavijesti. Izvedena iz [Gadgetbridgea](https://codeberg.org/Freeyourgadget/Gadgetbridge) 2026.11.1. Neslužbeno razvojno izdanje, bez potvrde na fizičkom satu.
 
+## Vlastiti katalog za F-Droid
+
+Tek nakon uspješne prve stabilne objave dostupni su [adresa s otiskom](https://raw.githubusercontent.com/ASxCRO/watcher/fdroid/address.txt) i [QR kod](https://raw.githubusercontent.com/ASxCRO/watcher/fdroid/qr.png). U postavkama F-Droida dodaj repozitorij punom adresom i provjeri otisak iz lokalne skripte. Katalog vodi vlasnik Watchera. Službeni F-Droid ne provjerava ova izdanja.
+
+Za svaku stabilnu oznaku oblika v1.2.3 automatizacija provjerava potpis APK-a i objavljuje posljednju verziju na grani fdroid. Ako je izdanje već objavljeno, a izrada kataloga nije uspjela, pokreni Watcher F-Droid s istom oznakom izdanja. Testno pokretanje na izmjenu workflowa ne objavljuje katalog.
+
 ## Prvo povezivanje
 
 1. Zaustavi drugu aplikaciju koja upravlja satom. Ne vraćaj sat na tvorničke postavke.
@@ -39,6 +45,6 @@ gh auth status
 bash tools/setup-watcher-signing.sh
 ```
 
-Skripta stvara lokalni spremnik u `~/.local/share/watcher-signing/watcher-release.p12`. Sačuvaj šifriranu kopiju i lozinku odvojeno prije potvrde. Ne šalji ključ ni lozinku u razgovor, prijave problema ili Git. Skripta učitava četiri tajne u okruženje release i pokreće izdanje v1.0.0. Prije objave uspoređuje se SHA-256 certifikata u APK-u s lokalnim otiskom. Ako je izdanje prekinuto nakon spremanja tajni, ponovi pokretanje Watcher Android iz kartice Actions s opcijom publish_first_release i javnim otiskom certifikata bez dvotočaka. Zaštiti granu master i ograniči pristup okruženju release na pouzdane grane i oznake. Za iduća izdanja povećaj versionCode i versionName. F-Droid odlučuje zasebno o uvrštenju.
+Skripta stvara dva spremnika u `~/.local/share/watcher-signing/` pod imenima `watcher-release.p12` i `watcher-index.p12`. Sačuvaj šifriranu kopiju i lozinku odvojeno prije potvrde. Ne šalji ključ ni lozinku u razgovor, prijave problema ili Git. Skripta učitava šest tajni i dva javna otiska u okruženje release i pokreće izdanje v1.0.0. Prije objave uspoređuje se SHA-256 certifikata u APK-u s lokalnim otiskom. Ako je izdanje prekinuto nakon spremanja tajni, ponovi pokretanje Watcher Android iz kartice Actions s opcijom publish_first_release i javnim otiskom certifikata bez dvotočaka. Zaštiti granu master i ograniči pristup okruženju release na pouzdane grane i oznake. Za iduća izdanja povećaj versionCode i versionName. F-Droid odlučuje zasebno o uvrštenju.
 
 Izvorište je arhiva F-Droida nodomain.freeyourgadget.gadgetbridge_257_src.tar.gz, SHA-256 cecf87d6d20c1f557b54e6fc09bb8cadfa3b773ce8c923ba6dd2e45fdb86925c. Zadržane su licence i autorska prava izvornika. Pogledaj [izvornu dokumentaciju](UPSTREAM.md), [licencu](LICENSE), [autore](CONTRIBUTORS.rst) i [licence grafike](LICENSE.artwork). Izmjene aplikacije dostupne su pod AGPLv3.
