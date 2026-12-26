@@ -21,6 +21,7 @@ package nodomain.freeyourgadget.gadgetbridge.externalevents;
 import android.app.NotificationManager;
 import android.app.NotificationManager.Policy;
 import android.app.Service;
+import io.github.asxcro.watcher.CallerIdentity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -71,9 +72,14 @@ public class PhoneCallReceiver extends BroadcastReceiver {
             mRestoreMutedCall = true;
         } else {
             if (context.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                String number = "Poziv";
                 int state = tm.getCallState();
-                onCallStateChanged(context, state, number);
+                if (state == TelephonyManager.CALL_STATE_RINGING) {
+                    CallerIdentity.incoming(context, intent);
+                } else {
+                    CallerIdentity.clear();
+                    unscheduleAllOnSetCallState();
+                }
+                onCallStateChanged(context, state, "Poziv");
             }
         }
     }
@@ -145,11 +151,19 @@ public class PhoneCallReceiver extends BroadcastReceiver {
             int callDelay = prefs.getInt("notification_delay_calls", 0);
             if (callCommand == CallSpec.CALL_INCOMING) {
                 // Delay incoming call notifications by a configurable number of seconds
-                if (callDelay <= 0) {
+                final Context app = context.getApplicationContext();
+                delayHandler.postDelayed(() -> {
+                    if (mLastState != TelephonyManager.CALL_STATE_RINGING) return;
+                    CallerIdentity caller = CallerIdentity.current(app);
+                    if (caller != null) {
+                        callSpec.setName(caller.name);
+                        if (!caller.number.isEmpty()) {
+                            mSavedNumber = caller.number;
+                            callSpec.setNumber(caller.number);
+                        }
+                    }
                     GBApplication.deviceService().onSetCallState(callSpec);
-                } else {
-                    scheduleOnSetCallState(callSpec, callDelay);
-                }
+                }, Math.max(850L, callDelay * 1000L));
             } else {
                 if (callCommand == CallSpec.CALL_START || callCommand == CallSpec.CALL_END) {
                     // Call started or ended, unschedule any outstanding notifications
@@ -161,16 +175,6 @@ public class PhoneCallReceiver extends BroadcastReceiver {
             }
         }
         mLastState = state;
-    }
-
-    private void scheduleOnSetCallState(final CallSpec callSpec, final int delaySeconds) {
-        final Runnable runnable = new Runnable() {
-            @Override public void run() {
-                GBApplication.deviceService().onSetCallState(callSpec);
-            }
-        };
-
-        delayHandler.postDelayed(runnable, delaySeconds * 1000);
     }
 
     private void unscheduleAllOnSetCallState() {
