@@ -31,3 +31,20 @@ modern = discovery.split("if (needsLocation) {",1)[1].split("} else {",1)[1].spl
 assert "LOCATION" not in modern and "BLUETOOTH_SCAN" in modern and "BLUETOOTH_CONNECT" in modern
 assert "if (needsLocation) {\n            val locationManager" in discovery
 print("Discovery permission and location checks match manifest on API 31+.")
+
+java = root / "java"
+helper = (java / "nodomain/freeyourgadget/gadgetbridge/util/PermissionsUtils.java").read_text()
+home = (java / "io/github/asxcro/watcher/Home.java").read_text()
+wizard = helper.split("getRequiredPermissionsList(Activity activity)",1)[1].split("return permissionsList;",1)[0]
+assert "CUSTOM_PERM_NOTIFICATION_LISTENER" in wizard
+assert "CUSTOM_PERM_DISPLAY_OVER" not in wizard
+assert "android.permission.SYSTEM_ALERT_WINDOW" not in permissions
+assert "ACTION_MANAGE_OVERLAY_PERMISSION" not in helper + home
+assert "ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS" not in helper + home
+assert "Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS" in helper
+assert "PermissionsUtils.openNotificationAccess(this)" in home
+assert "openNotificationAccess(activity);" in helper
+assert any(service.get(android+"permission") == "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+           and service.get(android+"name","").endswith(".externalevents.NotificationListener")
+           for service in doc.iter("service"))
+print("Watcher notification access routes verified.")
