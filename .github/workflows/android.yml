@@ -1,14 +1,21 @@
 name: Watcher Android
 on:
+  public:
   push:
-    branches: [master, main]
+    branches: [master]
     tags: ['v*']
+    paths-ignore: ['**.md']
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: watcher-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
+    if: github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
@@ -24,31 +31,25 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
       - run: bash watcher-tests/check.sh
-      - run: ./gradlew --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process :app:assembleMainlineDebug
-      - name: Provjeri dozvole u APK-u
+      - name: Izgradi APK
         run: |
-          APK=$(find app/build/outputs/apk/mainline/debug -name '*.apk' -print -quit)
-          test -s "$APK"
-          "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump permissions "$APK" > permissions.txt
-          if grep -E 'android.permission.(INTERNET|RECEIVE_SMS|READ_SMS|SEND_SMS|READ_CALL_LOG|QUERY_ALL_PACKAGES)' permissions.txt; then exit 1; fi
+          set -euo pipefail
+          bash gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process :app:assembleMainlineRelease
+          apk=$(find app/build/outputs/apk/mainline/release -name '*unsigned.apk' -print -quit)
+          test -s "$apk"
+          cp "$apk" unsigned.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: watcher-test
-          path: |
-            app/build/outputs/apk/mainline/debug/*.apk
-            permissions.txt
-      - if: startsWith(github.ref, 'refs/tags/v')
-        run: ./gradlew --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process :app:assembleMainlineRelease
-      - if: startsWith(github.ref, 'refs/tags/v')
-        uses: actions/upload-artifact@v4
-        with:
           name: unsigned
-          path: app/build/outputs/apk/mainline/release/*.apk
+          path: unsigned.apk
+          retention-days: 1
           if-no-files-found: error
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
+
+  publish:
     needs: build
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
     environment: release
@@ -56,7 +57,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: unsigned
-      - name: Potpiši i provjeri
+      - name: Potpiši i provjeri APK
+        id: sign
         env:
           STORE: ${{ secrets.WATCHER_KEYSTORE_BASE64 }}
           STORE_PASS: ${{ secrets.WATCHER_STORE_PASSWORD }}
@@ -67,16 +69,44 @@ jobs:
           umask 077
           key="$RUNNER_TEMP/watcher.jks"
           trap 'rm -f "$key"' EXIT
-          test -n "$STORE"
-          printf %s "$STORE" | base64 -d > "$key"
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          apk=$(find . -name '*.apk' -print -quit)
-          "$tools/apksigner" sign --ks "$key" --ks-key-alias "$ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out Watcher.apk "$apk"
-          "$tools/apksigner" verify --verbose Watcher.apk
+          if [[ -z "$STORE$STORE_PASS$KEY_PASS$ALIAS" ]]; then
+            if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+              echo "::error::Za stabilnu verziju postavi četiri tajne za potpisivanje."
+              exit 1
+            fi
+            export STORE_PASS=$(openssl rand -hex 32)
+            export KEY_PASS="$STORE_PASS"
+            ALIAS=preview
+            keytool -genkeypair -keystore "$key" -alias "$ALIAS" -keyalg RSA -keysize 3072 -validity 3650 -storepass:env STORE_PASS -dname "CN=Watcher Preview"
+            echo "Testno izdanje s jednokratnim ključem. Nadogradnja preko druge instalacije nije podržana. Deinstalacija briše lokalne podatke." > notes.txt
+          else
+            test -n "$STORE" && test -n "$STORE_PASS" && test -n "$KEY_PASS" && test -n "$ALIAS" || { echo "::error::Nepotpune tajne za potpisivanje"; exit 1; }
+            printf %s "$STORE" | base64 -d > "$key"
+            echo "APK je potpisan ključem projekta Watcher." > notes.txt
+          fi
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias "$ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out Watcher.apk unsigned.apk
+          "$tools/apksigner" verify --verbose --print-certs Watcher.apk > signature.txt
+          "$tools/zipalign" -c -P 16 4 Watcher.apk
           "$tools/aapt2" dump permissions Watcher.apk > permissions.txt
           if grep -E 'android.permission.(INTERNET|RECEIVE_SMS|READ_SMS|SEND_SMS|READ_CALL_LOG|QUERY_ALL_PACKAGES)' permissions.txt; then exit 1; fi
+          "$tools/aapt2" dump badging Watcher.apk > info.txt
+          grep -F "package: name='io.github.asxcro.watcher'" info.txt
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            grep -F "versionName='${GITHUB_REF_NAME#v}'" info.txt
+          fi
           sha256sum Watcher.apk > SHA256SUMS
-      - name: Objavi izdanje
+      - name: Objavi na GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" Watcher.apk SHA256SUMS permissions.txt --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            tag="$GITHUB_REF_NAME"
+            args=(--verify-tag --latest)
+          else
+            tag="preview-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+            args=(--target "$GITHUB_SHA" --prerelease)
+          fi
+          printf '\nIzvorni kod: %s\n' "$GITHUB_SHA" >> notes.txt
+          gh release create "$tag" Watcher.apk SHA256SUMS permissions.txt signature.txt --repo "$GITHUB_REPOSITORY" --title "Watcher $tag" --notes-file notes.txt "${args[@]}"
