@@ -10,8 +10,9 @@ final class StudioLibrary {
     static InputStream open(AssetManager assets,String name) throws IOException {
         if(!name.startsWith("studio/"))return assets.open(name+".hwt");
         String id=name.substring(7);
-        if(!id.matches("W[1-4][1-8](10|[1-9])"))throw new IOException("Unknown design");
-        try(InputStream asset=assets.open(id.substring(0,3)+".xz");
+        boolean arc=id.matches("Arc((0[1-9]|1[0-2])[1-9]|1[3-5](10|[1-9]))");
+        if(!arc&&!id.matches("W[1-4][1-8](10|[1-9])"))throw new IOException("Unknown design");
+        try(InputStream asset=assets.open(id.substring(0,arc?5:3)+".xz");
             ZipInputStream in=new ZipInputStream(new XZInputStream(asset,16384))){
             for(ZipEntry e;(e=in.getNextEntry())!=null;){
                 if(!e.getName().equals(id+".hwt"))continue;
