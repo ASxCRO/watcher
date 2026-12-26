@@ -2,7 +2,7 @@ name: Watcher F-Droid
 on:
   push:
     branches: [master]
-    paths: ['.github/workflows/fdroid.yml']
+    paths: ['.github/workflows/fdroid.yml', 'tools/setup-watcher-signing.sh']
   workflow_dispatch:
     inputs:
       version:
@@ -36,6 +36,22 @@ jobs:
           set -euo pipefail
           curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/tools/setup-watcher-signing.sh" -o setup.sh
           bash -n setup.sh
+          mkdir -p "$RUNNER_TEMP/mock"
+          cat > "$RUNNER_TEMP/mock/gh" <<'MOCK'
+          #!/bin/bash
+          case "$1 $2" in
+            "auth status"|"secret list"|"variable list"|"variable set"|"workflow run") exit 0 ;;
+            "api user") echo ASxCRO ;;
+            "secret set") cat >/dev/null ;;
+            *) exit 1 ;;
+          esac
+          MOCK
+          chmod +x "$RUNNER_TEMP/mock/gh"
+          tmp=$(mktemp -d)
+          printf 'temporary-test-only\ntemporary-test-only\nda\n' | env -u CI HOME="$tmp" PATH="$RUNNER_TEMP/mock:$PATH" script -qec 'bash setup.sh' /dev/null > /dev/null
+          test -s "$tmp/.local/share/watcher-signing/watcher-release.p12"
+          test -s "$tmp/.local/share/watcher-signing/watcher-index.p12"
+          rm -rf "$tmp"
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet fdroidserver==2.4.6 qrcode
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
@@ -76,8 +92,8 @@ jobs:
           EOF
       - name: Potpiši katalog i provjeri potpis
         env:
-          KEY: ${{ secrets.WATCHER_REPO_KEYSTORE }}
-          PW: ${{ secrets.WATCHER_REPO_PASSWORD }}
+          KEY: ${{ inputs.version != '' && secrets.WATCHER_REPO_KEYSTORE || '' }}
+          PW: ${{ inputs.version != '' && secrets.WATCHER_REPO_PASSWORD || '' }}
           EXPECTED: ${{ vars.WATCHER_INDEX_SHA256 }}
         run: |
           set -euo pipefail
