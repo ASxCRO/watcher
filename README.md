@@ -24,6 +24,12 @@ bash watcher.sh debug
 
 Rezultat je `build/watcher/Watcher-debug.apk`. Za lokalni potpis upotrijebi `bash watcher.sh release` s varijablama WATCHER_KEYSTORE (putanja do privatnog spremnika), WATCHER_STORE_PASSWORD, WATCHER_KEY_PASSWORD i WATCHER_ALIAS. Ne spremaj tajne u Git.
 
-Kada je usluga dostupna, GitHub Actions provjerava izmjene na glavnoj grani i zahtjeve za spajanje. Testni APK ima razvojni potpis. Za objavu iz oznake v1.0.0 postavi okruženje release i tajne WATCHER_KEYSTORE_BASE64, WATCHER_STORE_PASSWORD, WATCHER_ALIAS i WATCHER_KEY_PASSWORD. Za iduća izdanja prvo povećaj versionCode i versionName. Ključ čuvaj izvan repozitorija. F-Droid samostalno odlučuje o uvrštenju i potpisivanju.
+## GitHub Releases
+
+Kad je repozitorij javan, prelazak na javnu vidljivost, promjena koda na grani master ili ručno pokretanje Watcher Android pokreću izgradnju i objavu [testnog izdanja](https://github.com/ASxCRO/watcher/releases). Zahtjevi za spajanje samo provjeravaju i grade kod. Izmjene isključivo u Markdownu ne pokreću izgradnju na push. Automatizacija pretpostavlja da GitHub dopušta Actions i upis izdanja.
+
+Bez tajni se za svako testno izdanje stvara zaseban jednokratni ključ. Android ne dopušta nadogradnju između različitih potpisa. Uklanjanjem stare instalacije gube se lokalni podaci. Za redovite nadogradnje postavi trajni ključ prije prve instalacije.
+
+Za trajni potpis postavi WATCHER_KEYSTORE_BASE64, WATCHER_STORE_PASSWORD, WATCHER_ALIAS i WATCHER_KEY_PASSWORD u tajne repozitorija ili okruženja release. Spremnik ključa čuvaj i u sigurnosnoj kopiji izvan Gita. Oznaka v1.0.0 pokreće stabilnu objavu samo uz trajni potpis i odgovarajući versionName. Za iduća izdanja povećaj versionCode i versionName. F-Droid odlučuje zasebno o uvrštenju.
 
 Izvorište je arhiva F-Droida nodomain.freeyourgadget.gadgetbridge_257_src.tar.gz, SHA-256 cecf87d6d20c1f557b54e6fc09bb8cadfa3b773ce8c923ba6dd2e45fdb86925c. Zadržane su licence i autorska prava izvornika. Pogledaj [izvornu dokumentaciju](UPSTREAM.md), [licencu](LICENSE), [autore](CONTRIBUTORS.rst) i [licence grafike](LICENSE.artwork). Izmjene aplikacije dostupne su pod AGPLv3.
