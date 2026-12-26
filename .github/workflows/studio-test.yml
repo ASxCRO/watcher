@@ -14,6 +14,93 @@ jobs:
       - run: |
           python3 -m pip install --quiet Pillow
           python3 - <<'PY'
+          # Centres of hour pair, minute pair and optional analogue subdial.
+          # Third field is width for numbers and diameter for dials.
+          def geometry(g,j):
+              a=j%3-1
+              b=j//3-1
+              if g==0: # single-line hours, colon, minutes
+                  y=233+90*b
+                  return (150+a*23,y,138-12*abs(b)),(316+a*23,y,138-12*abs(b)),None
+              if g==1: # high stacked hours
+                  return (233+67*a,154,144),(233+67*b,312,144),None
+              if g==2: # asymmetric hours
+                  return (161,233+62*a,187),(341,233+96*b,98),None
+              if g==3: # long minutes
+                  return (123,233+94*a,96),(302,233+59*b,182),None
+              if g==4: # falling diagonal
+                  return (154+32*a,140+18*b,114),(310+33*b,315-17*a,114),None
+              if g==5: # ascending diagonal
+                  return (150+25*a,297-28*b,121),(307+26*b,157+21*a,122),None
+              if g==6: # time separated by a mechanical centre
+                  return (101,233+69*a,86),(365,233+69*b,86),(233,233,146)
+              if g==7: # meridian
+                  return (233+64*a,98,86),(233+65*b,368,86),(233,233,150)
+              if g==8: # analogue at twelve
+                  return (155+20*a,310+26*b,106),(305+20*a,310-26*b,106),(233-44*a,141,156)
+              if g==9: # analogue at six
+                  return (156+24*b,153+26*a,110),(310+24*b,153-26*a,110),(233+45*a,322,151)
+              if g==10: # regulator left
+                  return (320+26*a,159,107),(320+26*b,306,107),(145,233+48*a,155)
+              return (143+27*a,158,108),(143+27*b,307,108),(320,233+44*b,155)
+          
+          def box(x,y,w,h):
+              return int(x-w//2),int(y-h//2),int(x-w//2+w),int(y-h//2+h)
+          
+          def inside(rect):
+              x,y,r,b=rect
+              return all((i-233)**2+(j-233)**2<=226**2 for i in [x,r] for j in [y,b])
+          
+          def clear(rect,others):
+              x,y,r,b=rect
+              return all(x>=c+6 or r<=a-6 or y>=d+6 or b<=k-6 for a,k,c,d in others)
+          
+          def plan(g,j):
+              hour,minute,dial=geometry(g,j)
+              used=[]
+              for x,y,size in (hour,minute):
+                  w=size//2*2
+                  h=int(w*.91)
+                  rect=box(x,y,w,h)
+                  while not inside(rect) or not clear(rect,used):
+                      w-=4
+                      assert w>=66,(g,j,rect,used)
+                      h=int(w*.91)
+                      rect=box(x,y,w,h)
+                  used.append(rect)
+              if dial:
+                  x,y,size=dial
+                  while not clear(box(x,y,size,size),used) or not inside(box(x,y,size,size)):
+                      size-=4
+                      assert size>=94,(g,j,used)
+                  used.append(box(x,y,size,size))
+              if g==0:used.append(box((used[0][2]+used[1][0])//2,hour[1],10,40))
+              dims={'date':(92,36),'pulse':(72,59),'steps':(110,59),'battery':(72,59),'kcal':(94,59),'seconds':(56,58)}
+              sets=[('date','steps','pulse'),('seconds','date','battery'),('steps','kcal','date'),
+                    ('pulse','battery','seconds'),('date','battery','steps','pulse'),('seconds','steps','date'),
+                    ('battery','kcal','pulse'),('steps','seconds','battery','date'),('date','pulse','seconds','kcal')]
+              anchors=[(233,66),(233,395),(85,233),(381,233),(124,113),(342,353),(333,115),(122,345)]
+              slots={}
+              for n,key in enumerate(sets[j]):
+                  ax,ay=anchors[(j*3+g+n*3)%len(anchors)]
+                  w,h=dims[key]
+                  options=[]
+                  for x in range(53,414,10):
+                      for y in range(53,414,10):
+                          rect=box(x,y,w,h)
+                          if inside(rect) and clear(rect,used):
+                              score=(x-ax)**2+(y-ay)**2
+                              if x==233 or y==233:score-=1250
+                              options.append((score,rect))
+                  if options:
+                      rect=min(options)[1];slots[key]=rect;used.append(rect)
+              assert len(slots)>=2,(g,j,slots)
+              return used[:2],used[2] if dial else None,slots
+          for g in range(12):
+           for j in range(9):
+            try:plan(g,j)
+            except AssertionError as e:print('OUT bad',e)
+          print('OUT',list(Path('/usr/share/fonts/truetype/lato').glob('*Heavy*')))
           from xml.etree import ElementTree as ET
           from struct import pack,unpack_from
           from io import BytesIO
@@ -42,7 +129,7 @@ jobs:
               head=b''
               for elem in config:
                   tag={'background':0,'time':1,'date':2,'widget':3}[elem.get('label')]
-                  part=f(1,tag)+f(2,0)+f(3,0)+f(4,'')
+                  part=f(1,tag)+f(2,0)+(f(3,0) if tag!=3 else b'')+f(4,'')
                   for index,child in enumerate(elem):
                       a=child.attrib
                       mode=int(a['ambient_mode'])
@@ -72,6 +159,5 @@ jobs:
                       assert actual==rendered
               print('OUT verified four source layouts')
           validate_templates()
-          print("OUT",list(Path('/usr/share/fonts/truetype/lato').glob('*Heavy*')))
           
           PY
