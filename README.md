@@ -12,19 +12,21 @@ Za svaku stabilnu oznaku oblika v1.2.3 automatizacija provjerava potpis APK-a i 
 
 1. Zaustavi drugu aplikaciju koja upravlja satom. Ne vraćaj sat na tvorničke postavke.
 2. U kartici **Sat** odaberi **Uređaji i povezivanje**. Dopusti pristup uređajima u blizini i potvrdi uparivanje na satu.
-3. Kada se prikaže veza, odaberi jedan od četiri brojčanika i potvrdi prijenos. Kompatibilnost ovisi o firmwareu.
-4. U **Porukama** odaberi izvore. Uključi pristup obavijestima samo ako prihvaćaš opseg te dozvole.
-5. U **Postavkama** možeš omogućiti signal poziva, prijenos odabranih kontakata i rad u pozadini. Automatski pokušaji povezivanja nisu jamstvo neprekinute veze.
+3. U **Studiju** odaberi jedan od četiri predloška i izvorni rub ili jednu od 25 kombinacija ruba i boje. Odabir je pregled. Za instalaciju potvrdi prijenos. Kompatibilnost ovisi o firmwareu.
+4. U **Porukama** odobri pristup obavijestima ako prihvaćaš opseg te dozvole. Odaberi zadani način i iznimke po aplikaciji.
+5. U **Sustavu** provjeri vezu, pozive i kontakte. U **Podacima** pokreni sinkronizaciju pa osvježi pregled. Za rute treba trening s GPS zapisom i lokalna karta.
 
 ## Privatnost
 
-Android može dostaviti pune obavijesti svih aplikacija. Watcher prije obrade izdvaja naslov samo za odabrane izvore iz ograničenog popisa. Zadano nema odabranih izvora. Naslov može uključivati privatni sadržaj. Filtar odbacuje četiri uzastopne znamenke, ali ne može pouzdano prepoznati sve tajne. SMS i RCS koriste obavijesti Google poruka. Aplikacija ne traži izravan pristup internetu, SMS bazi ni zapisniku poziva. Android i Play Protect mogu ograničiti instalaciju ili pristup osjetljivim dozvolama. Nemoj isključivati zaštitu.
+Android može dostaviti pune obavijesti svih aplikacija. Puni sadržaj zahtijeva izričitu potvrdu i može obuhvatiti privatne i bankovne poruke, uključujući buduće aplikacije. Iznimke imaju prednost pred zadanim načinom. Pauza zaustavlja prosljeđivanje obavijesti, a signal poziva ima zasebno dopuštenje. Zaštićene i samo lokalne obavijesti ostaju izostavljene. SMS i RCS koriste obavijesti aplikacije za poruke. Watcher ne čita SMS bazu ni zapisnik poziva i nema dopuštenje za internet. Android i sat mogu ograničiti prikaz. Ne isključuj Play Protect.
 
 ## Izgradnja
 
 JDK 21, Android SDK Platform 37.0 i Build Tools 37.0.0. Izvori Gadgetbridgea sada su izravno u repozitoriju. Postavi ANDROID_HOME i JAVA_HOME. Na Linuxu uz Bash, Python 3 i standardne Unix alate jedna naredba pokreće provjere, gradi testni APK i provjerava potpis i dozvole. GitHub Actions nije potreban.
 
 ```sh
+python3 -m pip install Pillow==11.3.0
+python3 tools/studio.py
 bash watcher.sh debug
 ```
 
