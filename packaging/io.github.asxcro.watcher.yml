@@ -1,0 +1,20 @@
+Categories:
+  - Connectivity
+License: AGPL-3.0-only
+SourceCode: https://github.com/ASxCRO/watcher
+IssueTracker: https://github.com/ASxCRO/watcher/issues
+AutoName: Watcher
+Summary: Lokalno upravljanje satom Huawei Watch GT 3 Pro
+RepoType: git
+Repo: https://github.com/ASxCRO/watcher.git
+Builds:
+  - versionName: 1.0.0
+    versionCode: 300
+    commit: v1.0.0
+    subdir: app
+    gradle:
+      - mainline
+AutoUpdateMode: None
+UpdateCheckMode: Tags
+CurrentVersion: 1.0.0
+CurrentVersionCode: 300

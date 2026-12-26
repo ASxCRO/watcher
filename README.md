@@ -1,3 +1,29 @@
 # Watcher
 
-Android aplikacija za Huawei Watch GT 3 Pro, izvedena iz projekta Gadgetbridge 2026.11.1 pod licencom AGPLv3. Razvojno izdanje, bez potvrde rada na fizičkom satu.
+Android aplikacija za Huawei Watch GT 3 Pro s lokalnim filtriranjem obavijesti. Izvedena iz [Gadgetbridgea](https://codeberg.org/Freeyourgadget/Gadgetbridge) 2026.11.1. Neslužbeno razvojno izdanje, bez potvrde na fizičkom satu.
+
+## Prvo povezivanje
+
+1. Zaustavi drugu aplikaciju koja upravlja satom. Ne vraćaj sat na tvorničke postavke.
+2. U kartici **Sat** odaberi **Uređaji i povezivanje**. Dopusti pristup uređajima u blizini i potvrdi uparivanje na satu.
+3. Kada se prikaže veza, odaberi jedan od četiri brojčanika i potvrdi prijenos. Kompatibilnost ovisi o firmwareu.
+4. U **Porukama** odaberi izvore. Uključi pristup obavijestima samo ako prihvaćaš opseg te dozvole.
+5. U **Postavkama** možeš omogućiti signal poziva, prijenos odabranih kontakata i rad u pozadini. Automatski pokušaji povezivanja nisu jamstvo neprekinute veze.
+
+## Privatnost
+
+Android može dostaviti pune obavijesti svih aplikacija. Watcher prije obrade izdvaja naslov samo za odabrane izvore iz ograničenog popisa. Zadano nema odabranih izvora. Naslov može uključivati privatni sadržaj. Filtar odbacuje četiri uzastopne znamenke, ali ne može pouzdano prepoznati sve tajne. SMS i RCS koriste obavijesti Google poruka. Aplikacija ne traži izravan pristup internetu, SMS bazi ni zapisniku poziva. Android i Play Protect mogu ograničiti instalaciju ili pristup osjetljivim dozvolama. Nemoj isključivati zaštitu.
+
+## Izgradnja
+
+JDK 21, Android SDK Platform 37.0 i Build Tools 37.0.0. Postavi ANDROID_HOME i pokreni sljedeće naredbe.
+
+```sh
+bash watcher-tests/restore-source.sh
+bash watcher-tests/check.sh
+./gradlew --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process :app:assembleMainlineDebug
+```
+
+GitHub Actions provjerava izmjene na glavnoj grani i zahtjeve za spajanje. Testni APK ima razvojni potpis. Za objavu iz oznake v1.0.0 postavi okruženje release i tajne WATCHER_KEYSTORE_BASE64, WATCHER_STORE_PASSWORD, WATCHER_ALIAS i WATCHER_KEY_PASSWORD. Za iduća izdanja prvo povećaj versionCode i versionName. Ključ čuvaj izvan repozitorija. F-Droid samostalno odlučuje o uvrštenju i potpisivanju.
+
+Izvorište je arhiva F-Droida nodomain.freeyourgadget.gadgetbridge_257_src.tar.gz, SHA-256 cecf87d6d20c1f557b54e6fc09bb8cadfa3b773ce8c923ba6dd2e45fdb86925c. Zadržane su licence i autorska prava izvornika. Pogledaj [izvornu dokumentaciju](UPSTREAM.md), [licencu](LICENSE), [autore](CONTRIBUTORS.rst) i [licence grafike](LICENSE.artwork). Izmjene aplikacije dostupne su pod AGPLv3.
