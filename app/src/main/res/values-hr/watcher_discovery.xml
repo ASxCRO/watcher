@@ -1,0 +1,7 @@
+<resources>
+    <string name="watcher_discovery_title">Otkrivanje sata</string>
+    <string name="watcher_discovery_nearby">Da bi pronašao sat, Watcher treba dopuštenje za uređaje u blizini.</string>
+    <string name="watcher_discovery_legacy">Na ovoj verziji Androida Watcher treba dopuštenje za lokaciju za traženje sata putem Bluetootha.</string>
+    <string name="watcher_discovery_settings">Otvori postavke</string>
+    <string name="watcher_discovery_request">Zatraži dopuštenje</string>
+</resources>
