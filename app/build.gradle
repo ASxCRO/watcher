@@ -144,8 +144,8 @@ android {
         minSdk = 30
 
         // Note: always bump BOTH versionCode and versionName!
-        versionName "1.0.5"
-        versionCode 305
+        versionName "1.0.6"
+        versionCode 306
         vectorDrawables.useSupportLibrary = true
         buildConfigField "String", "GIT_HASH_SHORT", "\"${getGitHashShort()}\""
         buildConfigField "String", "GIT_DIRTY_STATUS", "\"${getGitDirtyFlag()}\""
@@ -295,6 +295,7 @@ androidComponents {
 }
 
 dependencies {
+    implementation 'org.tukaani:xz:1.10'
     coreLibraryDesugaring libs.desugar.jdk.libs
 
     implementation libs.androidx.constraintlayout
