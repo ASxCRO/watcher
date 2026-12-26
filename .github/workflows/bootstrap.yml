@@ -18,6 +18,14 @@ jobs:
       actions: write
       contents: read
     steps:
+      - name: Provjeri zahtjeve GitHub API-ja za okruženje release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for endpoint in secrets variables secrets/public-key; do
+            echo "release/$endpoint"
+            gh api -i "repos/$GITHUB_REPOSITORY/environments/release/$endpoint" 2>/dev/null | grep -iE '^(HTTP/|x-accepted-github-permissions:)' || true
+          done
       - name: Izradi i provjeri dva zasebna spremnika
         id: keys
         env:
