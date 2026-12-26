@@ -2,6 +2,6 @@
 set -euo pipefail
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-javac -encoding UTF-8 -d "$out" app/src/main/java/io/github/asxcro/watcher/Titles.java watcher-tests/PolicyTest.java
+javac -encoding UTF-8 -d "$out" app/src/main/java/io/github/asxcro/watcher/{Titles,Modes}.java watcher-tests/PolicyTest.java
 java -ea -cp "$out" io.github.asxcro.watcher.PolicyTest
 python3 watcher-tests/packages.py
