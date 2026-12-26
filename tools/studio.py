@@ -129,7 +129,7 @@ for k,base in enumerate(bases):
             cursor=8
             decoded=bytearray()
             while cursor<len(chunk):
-                if chunk[cursor:cursor+4]==b'\\x89\\x67\\x45\\x23':
+                if chunk[cursor:cursor+4]==b'\x89\x67\x45\x23':
                     count=unpack_from('<I',chunk,cursor+8)[0]
                     assert 0<count<=width*height
                     decoded.extend(chunk[cursor+4:cursor+8]*count)
