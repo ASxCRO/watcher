@@ -120,8 +120,8 @@ public class Home extends androidx.activity.ComponentActivity {
         Bitmap image;
         boolean loading;
         Dial(int index){
-            super(Home.this);setContentDescription("Pregled: "+LABELS[index]);
-            if(rim==0){image=cover(index);return;}
+            super(Home.this);setContentDescription("Pregled: "+dialTitle());
+            if(arcGroup<0&&rim==0){image=cover(index);return;}
             loading=true;
             String selected=faceName();
             worker.execute(()->{
@@ -314,8 +314,59 @@ public class Home extends androidx.activity.ComponentActivity {
             runOnUiThread(()->{if(!isDestroyed())target.setText(result);});
         });
     }
+    int arcGroup=12,arcItem;
+    static final String[] SERIES={"Linija","Stupac","Sati","Minute","Dijagonala","Uspon","Os","Meridijan","Sjever","Jug","Zapad","Istok","Business","Minimal","Classic"};
+    String arcId(int i){return String.format(java.util.Locale.ROOT,"Arc%02d%d",arcGroup+1,i+1);}
+    String dialTitle(){return arcGroup<0?LABELS[faceIndex]:SERIES[arcGroup]+"  "+(arcItem<9?"0":"")+(arcItem+1);}
+    void chooseArc(int g,int i){
+        rememberOffset();transition=true;arcGroup=g;arcItem=i;
+        getSharedPreferences("studio",0).edit().putInt("series",g).putInt("item",i).apply();
+        render();
+    }
+    void collections(LinearLayout p){
+        LinearLayout row=group(p,true);
+        for(int i=0;i<4;i++){
+            int g=i==3?0:12+i;
+            boolean selected=g==0?arcGroup>=0&&arcGroup<12:arcGroup==g;
+            TextView t=label(g==0?"Ostalo ▾":SERIES[g],13,selected?INK:WHITE);
+            t.setBackground(shape(selected?LIME:CARD,18));t.setGravity(Gravity.CENTER);t.setSelected(selected);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1);lp.setMargins(dp(2),0,dp(2),0);
+            row.addView(t,lp);
+            tap(t,()->{
+                if(g!=0){chooseArc(g,0);return;}
+                String[] choices=java.util.Arrays.copyOf(SERIES,13);
+                choices[12]="Izvorna zbirka · 324";
+                new AlertDialog.Builder(this).setTitle("Zbirke").setItems(choices,(dialog,n)->chooseArc(n==12?-1:n,0)).show();
+            });
+        }
+    }
+    void gallery(LinearLayout p){
+        text(p,dialTitle(),26,WHITE);
+        p.addView(new Dial(faceIndex),-1,dp(210));
+        action(p,"Prenesi na sat   ↗",true,()->install(faceName()));
+        int columns=arcGroup>=12?5:3;
+        for(int r=0;r<(columns==5?2:3);r++){
+            LinearLayout row=group(p,true);
+            for(int c=0;c<columns;c++){
+                int n=r*columns+c;
+                ImageView item=new ImageView(this);
+                try(java.io.InputStream in=getAssets().open(arcId(n)+".jpg")){
+                    item.setImageBitmap(BitmapFactory.decodeStream(in));
+                }catch(IOException ignored){item.setImageResource(android.R.drawable.ic_dialog_alert);}
+                item.setContentDescription(SERIES[arcGroup]+" "+(n+1));item.setSelected(n==arcItem);
+                item.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                GradientDrawable bg=shape(CARD,14);if(n==arcItem)bg.setStroke(dp(2),LIME);
+                item.setBackground(bg);item.setPadding(dp(4),dp(4),dp(4),dp(4));
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(columns==5?66:84),1);
+                lp.setMargins(dp(2),dp(3),dp(2),dp(3));row.addView(item,lp);
+                tap(item,()->chooseArc(arcGroup,n));
+            }
+        }
+        manageFaces(p);
+    }
     int rim,tint;
     String faceName(){
+        if(arcGroup>=0)return "studio/"+arcId(arcItem);
         return rim==0?FACES[faceIndex]:"studio/W"+(faceIndex+1)+rim+(tint+1);
     }
     void selectFace(int family,int design,int tone){
@@ -350,6 +401,9 @@ public class Home extends androidx.activity.ComponentActivity {
                 shades.addView(dot,lp);tap(dot,()->selectFace(faceIndex,rim,ix));
             }
         }
+        manageFaces(p);
+    }
+    void manageFaces(LinearLayout p){
         GBDevice d=watch();
         if(d!=null&&d.getDeviceCoordinator().supportsWatchfaceManagement(d))
             action(p,"Brojčanici na satu   ↗",false,()->launch(AppManagerActivity.class,d));
@@ -515,7 +569,7 @@ public class Home extends androidx.activity.ComponentActivity {
             model=text(body,"Moj sat",32,WHITE);
             charge=text(body,"",14,MUTED);
             Dial hero=new Dial(faceIndex);body.addView(hero,-1,dp(247));tap(hero,()->go(1));
-            TextView preview=text(body,"Pregled   /   "+LABELS[faceIndex]+"   ›",14,SKY);
+            TextView preview=text(body,"Pregled   /   "+dialTitle()+"   ›",14,SKY);
             preview.setGravity(Gravity.CENTER);preview.setMinHeight(dp(48));tap(preview,()->go(1));
             action(body,"Uređaji i povezivanje   ↗",true,this::open);
             action(body,"Ponovi povezivanje",false,()->{
@@ -523,6 +577,9 @@ public class Home extends androidx.activity.ComponentActivity {
                 info("Zatražena je obnova veza na čekanju.");
             });
         }else if(page==1){
+            collections(body);
+            if(arcGroup>=0)gallery(body);
+            else{
             section(body,"STUDIO    /    "+(faceIndex*81+(rim==0?1:2+(rim-1)*10+tint))+" OD 324");
             text(body,LABELS[faceIndex],30,WHITE);
             body.addView(new Dial(faceIndex),-1,dp(226));
@@ -539,6 +596,7 @@ public class Home extends androidx.activity.ComponentActivity {
             }
             action(body,"Prenesi na sat   ↗",true,()->install(faceName()));
             options(body);
+            }
         }else if(page==4){data(body);
         }else if(page==2){
             messages(body);
@@ -568,7 +626,7 @@ public class Home extends androidx.activity.ComponentActivity {
                 action(body,"Sve postavke sata",false,()->DeviceSettingsActivity.start(this,d));
             }
             section(body,"WATCHER   /   1.0.5");
-            text(body,"Watcher 1.0.6   ·   AGPLv3   ·   Gadgetbridge",13,MUTED);
+            text(body,"Watcher 1.0.7   ·   AGPLv3   ·   Gadgetbridge",13,MUTED);
         }
         gap(body,24);
         LinearLayout nav=group(null,!wide);nav.setBackground(shape(CARD,24));
@@ -603,6 +661,8 @@ public class Home extends androidx.activity.ComponentActivity {
         super.onCreate(b);
         getOnBackPressedDispatcher().addCallback(this,back);
         if(b!=null){page=b.getInt("page");int[] saved=b.getIntArray("offsets");if(saved!=null)System.arraycopy(saved,0,offsets,0,Math.min(saved.length,offsets.length));}
+        arcGroup=getSharedPreferences("studio",0).getInt("series",12);
+        arcItem=getSharedPreferences("studio",0).getInt("item",0);
         rim=getSharedPreferences("studio",0).getInt("rim",0);tint=getSharedPreferences("studio",0).getInt("tint",0);
         faceIndex=getSharedPreferences("studio",0).getInt("preview",0);
     }
