@@ -1,0 +1,77 @@
+name: Watcher - aktivacija
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: ['.github/workflows/bootstrap.yml']
+permissions: {}
+concurrency:
+  group: watcher-key-setup
+  cancel-in-progress: false
+jobs:
+  setup:
+    if: github.repository == 'ASxCRO/watcher' && github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.actor == 'ASxCRO')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: release
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Izradi i provjeri dva zasebna spremnika
+        id: keys
+        env:
+          GH_TOKEN: ${{ github.event_name == 'workflow_dispatch' && secrets.WATCHER_SETUP_TOKEN || '' }}
+          LIVE: ${{ github.event_name == 'workflow_dispatch' }}
+          EXISTING: ${{ secrets.WATCHER_KEYSTORE_BASE64 != '' || secrets.WATCHER_REPO_KEYSTORE != '' || secrets.WATCHER_STORE_PASSWORD != '' || secrets.WATCHER_REPO_PASSWORD != '' || secrets.WATCHER_ALIAS != '' || secrets.WATCHER_KEY_PASSWORD != '' || vars.WATCHER_APK_SHA256 != '' || vars.WATCHER_INDEX_SHA256 != '' }}
+        run: |
+          set +x
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          cd "$dir"
+          args=(--repo "$GITHUB_REPOSITORY" --env release)
+          if [[ "$LIVE" == true ]]; then
+            [[ -n "$GH_TOKEN" ]] || { echo "::error::Nedostaje WATCHER_SETUP_TOKEN u okruženju release."; exit 1; }
+            [[ "$EXISTING" == false ]] || { echo "::error::Postojeća konfiguracija ostaje nepromijenjena."; exit 1; }
+            names=$(gh secret list "${args[@]}" --json name --jq '.[].name')
+            grep -Fxq WATCHER_SETUP_TOKEN <<< "$names"
+            if grep -Eq '^WATCHER_(KEYSTORE_BASE64|STORE_PASSWORD|KEY_PASSWORD|ALIAS|REPO_PASSWORD|REPO_KEYSTORE)$' <<< "$names"; then exit 1; fi
+            gh variable list "${args[@]}" --json name >/dev/null
+          fi
+          generate() {
+            local alias=$1
+            openssl rand -hex 32 > "$alias.pass"
+            keytool -genkeypair -storetype PKCS12 -keystore "$alias.p12" -alias "$alias" -storepass:file "$alias.pass" -keypass:file "$alias.pass" -dname "CN=$alias" -keyalg RSA -keysize 4096 -validity 12000
+            keytool -exportcert -alias "$alias" -keystore "$alias.p12" -storepass:file "$alias.pass" | openssl dgst -sha256 -r | cut -d' ' -f1 > "$alias.fp"
+            grep -Eq '^[0-9a-f]{64}$' "$alias.fp"
+            base64 -w0 "$alias.p12" > "$alias.b64"
+            base64 -d "$alias.b64" | cmp - "$alias.p12"
+          }
+          generate watcher
+          generate watcherindex
+          fp=$(cat watcher.fp)
+          idx=$(cat watcherindex.fp)
+          test "$fp" != "$idx"
+          echo "fp=$fp" >> "$GITHUB_OUTPUT"
+          if [[ "$LIVE" != true ]]; then echo "Test bez spremanja i objave."; exit 0; fi
+          gh variable set WATCHER_APK_SHA256 "${args[@]}" --body "$fp"
+          gh variable set WATCHER_INDEX_SHA256 "${args[@]}" --body "$idx"
+          put() { gh secret set "$1" "${args[@]}"; }
+          printf %s watcher | put WATCHER_ALIAS
+          tr -d '\n' < watcher.pass | put WATCHER_STORE_PASSWORD
+          tr -d '\n' < watcher.pass | put WATCHER_KEY_PASSWORD
+          tr -d '\n' < watcherindex.pass | put WATCHER_REPO_PASSWORD
+          put WATCHER_KEYSTORE_BASE64 < watcher.b64
+          put WATCHER_REPO_KEYSTORE < watcherindex.b64
+          gh secret delete WATCHER_SETUP_TOKEN "${args[@]}"
+          echo "APK SHA-256: $fp" >> "$GITHUB_STEP_SUMMARY"
+          echo "F-Droid SHA-256: $idx" >> "$GITHUB_STEP_SUMMARY"
+      - name: Pokreni stabilno izdanje i katalog
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FP: ${{ steps.keys.outputs.fp }}
+        run: |
+          gh workflow run android.yml --repo "$GITHUB_REPOSITORY" --ref master -f publish_first_release=true -f signing_fingerprint="$FP"
