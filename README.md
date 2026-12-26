@@ -12,13 +12,13 @@ Za svaku stabilnu oznaku oblika v1.2.3 automatizacija provjerava potpis APK-a i 
 
 1. Zaustavi drugu aplikaciju koja upravlja satom. Ne vraćaj sat na tvorničke postavke.
 2. U kartici **Sat** odaberi **Uređaji i povezivanje**. Dopusti pristup uređajima u blizini i potvrdi uparivanje na satu.
-3. U **Studiju** odaberi jedan od četiri predloška i izvorni rub ili jednu od 25 kombinacija ruba i boje. Odabir je pregled. Za instalaciju potvrdi prijenos. Kompatibilnost ovisi o firmwareu.
+3. U **Studiju** odaberi jedan od četiri predloška i izvorni rub ili jednu od 80 kombinacija ruba i boje. Odabir je pregled. Za instalaciju potvrdi prijenos. Kompatibilnost ovisi o firmwareu.
 4. U **Porukama** odobri pristup obavijestima ako prihvaćaš opseg te dozvole. Odaberi zadani način i iznimke po aplikaciji.
 5. U **Sustavu** provjeri vezu, pozive i kontakte. U **Podacima** pokreni sinkronizaciju pa osvježi pregled. Za rute treba trening s GPS zapisom i lokalna karta.
 
 ## Privatnost
 
-Android može dostaviti pune obavijesti svih aplikacija. Puni sadržaj zahtijeva izričitu potvrdu i može obuhvatiti privatne i bankovne poruke, uključujući buduće aplikacije. Iznimke imaju prednost pred zadanim načinom. Pauza zaustavlja prosljeđivanje obavijesti, a signal poziva ima zasebno dopuštenje. Zaštićene i samo lokalne obavijesti ostaju izostavljene. SMS i RCS koriste obavijesti aplikacije za poruke. Watcher ne čita SMS bazu ni zapisnik poziva i nema dopuštenje za internet. Android i sat mogu ograničiti prikaz. Ne isključuj Play Protect.
+Android može dostaviti pune obavijesti svih aplikacija. Puni sadržaj zahtijeva izričitu potvrdu i može obuhvatiti privatne i bankovne poruke, uključujući buduće aplikacije. Iznimke imaju prednost pred zadanim načinom. Pauza zaustavlja prosljeđivanje obavijesti, a signal poziva ima zasebno dopuštenje. Zaštićene i samo lokalne obavijesti ostaju izostavljene. SMS i RCS koriste obavijesti aplikacije za poruke. Watcher ne čita bazu SMS poruka i nema dopuštenje za internet. U Sustavu možeš uključiti Prikaži tko zove. Dopuštenje READ_CALL_LOG omogućuje pristup zapisniku poziva, ali Watcher ga koristi za primanje broja uz događaj zvonjenja i ne dohvaća povijest. Ako Android ne dostavi broj, Watcher može upotrijebiti podatke iz dopuštene obavijesti zadane aplikacije Telefon u načinu punog sadržaja. Za ime iz imenika odobri Kontakte. Android i sat mogu ograničiti prikaz. Ne isključuj Play Protect.
 
 ## Izgradnja
 
