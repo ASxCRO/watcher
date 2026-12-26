@@ -14,7 +14,7 @@
       }
     },
     "address": "https://raw.githubusercontent.com/ASxCRO/watcher/fdroid/repo",
-    "timestamp": 1798315378000,
+    "timestamp": 1798316311000,
     "categories": {
       "Connectivity": {
         "name": {
@@ -26,12 +26,12 @@
   "packages": {
     "io.github.asxcro.watcher": {
       "metadata": {
-        "added": 1798315378000,
+        "added": 1798316311000,
         "categories": [
           "Connectivity"
         ],
         "issueTracker": "https://github.com/ASxCRO/watcher/issues",
-        "lastUpdated": 1798315378000,
+        "lastUpdated": 1798316311000,
         "license": "AGPL-3.0-only",
         "sourceCode": "https://github.com/ASxCRO/watcher",
         "name": {
@@ -46,12 +46,12 @@
         "preferredSigner": "de0c069506a7bfd90bd4a17426b9460ff8c0937727b686a80e736f4b5c0118a2"
       },
       "versions": {
-        "8b244a9ae3cc1455fa7f6f98a0ef430adf45f682c966b65b6a637b622911a89d": {
-          "added": 1798315378000,
+        "22fc58adeeebf314efe767f517e67a72aa4548440cd9f56ed1bb3d54b16db8c3": {
+          "added": 1798316311000,
           "file": {
-            "name": "/io.github.asxcro.watcher_304.apk",
-            "sha256": "8b244a9ae3cc1455fa7f6f98a0ef430adf45f682c966b65b6a637b622911a89d",
-            "size": 98505874
+            "name": "/io.github.asxcro.watcher_305.apk",
+            "sha256": "22fc58adeeebf314efe767f517e67a72aa4548440cd9f56ed1bb3d54b16db8c3",
+            "size": 98489490
           },
           "manifest": {
             "nativecode": [
@@ -60,8 +60,8 @@
               "x86",
               "x86_64"
             ],
-            "versionName": "1.0.4",
-            "versionCode": 304,
+            "versionName": "1.0.5",
+            "versionCode": 305,
             "features": [
               {
                 "name": "android.hardware.bluetooth"
