@@ -14,14 +14,14 @@ jobs:
       - run: |
           python3 -m pip install --quiet Pillow
           python3 - <<'PY'
-          import zipfile,io,struct,xml.etree.ElementTree as ET
+          import io,zipfile,base64,shutil,subprocess
           from PIL import Image
-          for base in ['DigitalPro','TitaniumMinimal','SportGT','TacticalOLED']:
+          for base in ['SportGT','DigitalPro']:
            z=zipfile.ZipFile("app/src/main/assets/"+base+".hwt")
-           w=zipfile.ZipFile(io.BytesIO(z.read('com.huawei.watchface')))
-           b=w.read('watchface.bin')
-           print('OUT',base,b[16:16+struct.unpack_from('<H',b,2)[0]].hex())
-           for e in ET.fromstring(w.read('watchface/watch_face_config.xml')):
-            print('OUT',e.get('label'),[(x.attrib,Image.open(io.BytesIO(w.read('watchface/res/'+x.get('res_name').split(',')[0]))).size if x.get('res_name','').split(',')[0] in [n.split('/')[-1] for n in w.namelist()] else '') for x in e])
-          
+           i=Image.open(io.BytesIO(z.read('preview/cover.jpg')))
+           i.thumbnail((300,300))
+           buf=io.BytesIO()
+           i.save(buf,'JPEG',quality=78)
+           print("IMG",base64.b64encode(buf.getvalue()).decode())
+          print("OUT",subprocess.getoutput("fc-list | head -8").replace("\n"," "))
           PY
