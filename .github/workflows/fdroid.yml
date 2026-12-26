@@ -87,7 +87,7 @@ jobs:
           Name: Watcher
           Summary: Lokalno upravljanje satom Huawei Watch GT 3 Pro
           Description: |
-            324 brojčanika, Bluetooth, treninzi i upravljanje obavijestima. Identifikacija pozivatelja može tražiti pristup zapisniku poziva.
+            462 brojčanika, uključujući Business, Minimal i Classic, Bluetooth, treninzi i upravljanje obavijestima. Identifikacija pozivatelja može tražiti pristup zapisniku poziva.
             Neslužbena izvedenica projekta Gadgetbridge.
           SourceCode: https://github.com/ASxCRO/watcher
           IssueTracker: https://github.com/ASxCRO/watcher/issues
