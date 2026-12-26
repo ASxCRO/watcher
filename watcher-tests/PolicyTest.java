@@ -10,6 +10,10 @@ public class PolicyTest {
         assert Modes.resolve(0,2,false,false)==Modes.FULL;
         assert Modes.resolve(2,2,true,true)==Modes.OFF;
         assert Modes.resolve(99,-1,false,false)==Modes.OFF;
+        assert CallerText.phone(null).isEmpty();
+        assert CallerText.phone("Privatni broj").isEmpty();
+        assert CallerText.phone("+385 99 123-4567").equals("+385991234567");
+        assert CallerText.clean("  Luka  ").equals("Luka");
         String[] apps = {"org.telegram.messenger", "com.whatsapp"};
         assert !Titles.allowed(apps,"com.whatsapp",false);
         assert Titles.allowed(apps,"com.whatsapp",true);
