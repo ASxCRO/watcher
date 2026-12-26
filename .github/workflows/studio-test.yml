@@ -15,6 +15,7 @@ jobs:
           python3 -m pip install --quiet Pillow
           python3 - <<'PY'
           """Build the Watcher Studio collection from the project's four original HWTs."""
+          import lzma, tempfile
           from pathlib import Path
           from io import BytesIO
           from hashlib import sha256
@@ -24,7 +25,7 @@ jobs:
           import math, itertools, re
           
           root = Path("app/src/main/assets")
-          out = root / "studio"
+          out = Path(tempfile.mkdtemp())
           out.mkdir(exist_ok=True)
           palette = ["#d0fc55", "#ac9dff", "#ff735c", "#4de1f5", "#ffbe5e","#f4f4f4","#fa72ab","#40e2a2","#fb8731","#438fff"]
           bases = ["TitaniumMinimal","DigitalPro","SportGT","TacticalOLED"]
@@ -37,12 +38,12 @@ jobs:
               stream = BytesIO()
               with ZipFile(stream, "w") as z:
                   for name, data in files.items():
-                      z.writestr(ZipInfo(name),data,compress_type=ZIP_DEFLATED,compresslevel=7)
+                      z.writestr(ZipInfo(name),data,compress_type=0)
               return stream.getvalue()
           
           def serialize(img, fmt):
               buf = BytesIO()
-              img.save(buf,fmt,quality=84)
+              img.save(buf,fmt,quality=74,optimize=True)
               return buf.getvalue()
           
           def style(data, design, color):
@@ -125,7 +126,7 @@ jobs:
           for k,base in enumerate(bases):
               template=unpack((root/(base+'.hwt')).read_bytes())
               original=unpack(template['com.huawei.watchface'])
-              for design,color in itertools.product(range(2),range(2)):
+              for design,color in itertools.product(range(8),range(10)):
                   name=f'W{k+1}{design+1}{color+1}'
                   outer=template.copy()
                   inner=original.copy()
@@ -144,11 +145,6 @@ jobs:
                   outer['hashCode']=','.join(sha256(outer[q]).hexdigest().upper() for q in ('description.xml','com.huawei.watchface')).encode()
                   target=out/(name+'.hwt')
                   target.write_bytes(archive(outer))
-                  cut=len(inner['watchface.bin'])-sum(len(v) for v in [])
-                  stop=16+unpack_from('<H',inner['watchface.bin'],2)[0]+unpack_from('<I',inner['watchface.bin'],4)[0]+8+sum(map(len,changes.values()))
-                  part={q:inner[q] for q in list(inner)[3:5]}
-                  part.update({'bin':inner['watchface.bin'][:stop],'cover':outer['preview/cover.jpg'],'icon':outer['preview/icon_small.jpg']})
-                  if design==0 and color==0:print("RESULT",base,len(archive(part)),[len(archive({key:val})) for key,val in part.items()])
                   check=unpack(target.read_bytes())
                   assert unpack(check['com.huawei.watchface'])['watchface.bin']==inner['watchface.bin']
                   compiled=inner['watchface.bin']
@@ -174,7 +170,14 @@ jobs:
                       src=Image.open(BytesIO(inner[f'watchface/res/A100_{slot+1:03}.png']))
                       assert decoded==src.tobytes('raw','BGRA')
                   seen.add(sha256(inner['watchface.bin']).digest())
-          
+              for design in range(8):
+                  files={f'W{k+1}{design+1}{i}.hwt': (out/f'W{k+1}{design+1}{i}.hwt').read_bytes() for i in range(1,11)}
+                  data=archive(files)
+                  packed=lzma.compress(data,preset=3)
+                  assert lzma.decompress(packed)==data
+                  (root/f'W{k+1}{design+1}.xz').write_bytes(packed)
+          assert len(seen)==320
+          print("RESULT packed",sum(p.stat().st_size for p in root.glob("W*.xz")))
           print('RESULT',len(seen),sum(p.stat().st_size for p in out.glob('*.hwt')))
           
           PY
