@@ -367,6 +367,7 @@ public class NotificationListener extends NotificationListenerService {
     public void onNotificationPosted(StatusBarNotification sbn, RankingMap rankingMap) {
         sbn = io.github.asxcro.watcher.Privacy.forward(this, sbn);
         if (sbn == null) return;
+        io.github.asxcro.watcher.CallerIdentity.observe(this, sbn);
 
         notificationStack.remove(sbn.getPackageName());
         notificationStack.add(sbn.getPackageName());
