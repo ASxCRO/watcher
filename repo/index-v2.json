@@ -1,0 +1,152 @@
+{
+  "repo": {
+    "name": {
+      "en-US": "Watcher"
+    },
+    "description": {
+      "en-US": "Neslužbeni katalog aplikacije Watcher"
+    },
+    "icon": {
+      "en-US": {
+        "name": "/icons/icon.png",
+        "sha256": "9e97e76405224a26140d6e77c068d5f786640cd7f6bf8ff0f113c9baab61f264",
+        "size": 787
+      }
+    },
+    "address": "https://raw.githubusercontent.com/ASxCRO/watcher/fdroid/repo",
+    "timestamp": 1798312289000,
+    "categories": {
+      "Connectivity": {
+        "name": {
+          "en-US": "Connectivity"
+        }
+      }
+    }
+  },
+  "packages": {
+    "io.github.asxcro.watcher": {
+      "metadata": {
+        "added": 1798312289000,
+        "categories": [
+          "Connectivity"
+        ],
+        "issueTracker": "https://github.com/ASxCRO/watcher/issues",
+        "lastUpdated": 1798312289000,
+        "license": "AGPL-3.0-only",
+        "sourceCode": "https://github.com/ASxCRO/watcher",
+        "name": {
+          "en-US": "Watcher"
+        },
+        "summary": {
+          "en-US": "Lokalno upravljanje satom Huawei Watch GT 3 Pro"
+        },
+        "description": {
+          "en-US": "Četiri brojčanika, uparivanje preko Bluetootha i odabir naslova obavijesti.\nNeslužbena izvedenica projekta Gadgetbridge.\n"
+        },
+        "preferredSigner": "de0c069506a7bfd90bd4a17426b9460ff8c0937727b686a80e736f4b5c0118a2"
+      },
+      "versions": {
+        "0480e5ef62267d5a090ba3181ebc143ce65a317e2c6fabe4619aca2671a7fbbe": {
+          "added": 1798312289000,
+          "file": {
+            "name": "/io.github.asxcro.watcher_300.apk",
+            "sha256": "0480e5ef62267d5a090ba3181ebc143ce65a317e2c6fabe4619aca2671a7fbbe",
+            "size": 75168258
+          },
+          "manifest": {
+            "nativecode": [
+              "arm64-v8a",
+              "armeabi-v7a",
+              "x86",
+              "x86_64"
+            ],
+            "versionName": "1.0.0",
+            "versionCode": 300,
+            "features": [
+              {
+                "name": "android.hardware.bluetooth"
+              }
+            ],
+            "usesSdk": {
+              "minSdkVersion": 30,
+              "targetSdkVersion": 35
+            },
+            "signer": {
+              "sha256": [
+                "de0c069506a7bfd90bd4a17426b9460ff8c0937727b686a80e736f4b5c0118a2"
+              ]
+            },
+            "usesPermission": [
+              {
+                "name": "android.permission.BLUETOOTH"
+              },
+              {
+                "name": "android.permission.BLUETOOTH_ADMIN",
+                "maxSdkVersion": 30
+              },
+              {
+                "name": "android.permission.BLUETOOTH_SCAN"
+              },
+              {
+                "name": "android.permission.BLUETOOTH_CONNECT"
+              },
+              {
+                "name": "android.permission.ACCESS_COARSE_LOCATION",
+                "maxSdkVersion": 30
+              },
+              {
+                "name": "android.permission.ACCESS_FINE_LOCATION",
+                "maxSdkVersion": 30
+              },
+              {
+                "name": "android.permission.READ_PHONE_STATE"
+              },
+              {
+                "name": "android.permission.READ_CONTACTS"
+              },
+              {
+                "name": "android.permission.WAKE_LOCK"
+              },
+              {
+                "name": "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+              },
+              {
+                "name": "android.permission.RECEIVE_BOOT_COMPLETED"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE_DATA_SYNC"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE_SPECIAL_USE"
+              },
+              {
+                "name": "android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND"
+              },
+              {
+                "name": "android.permission.REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE"
+              },
+              {
+                "name": "android.permission.VIBRATE"
+              },
+              {
+                "name": "android.permission.POST_NOTIFICATIONS"
+              },
+              {
+                "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "io.github.asxcro.watcher.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

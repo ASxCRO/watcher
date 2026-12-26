@@ -1,0 +1,144 @@
+{
+  "repo": {
+    "timestamp": 1798312289000,
+    "version": 20002,
+    "name": "Watcher",
+    "icon": "icon.png",
+    "address": "https://raw.githubusercontent.com/ASxCRO/watcher/fdroid/repo",
+    "description": "Neslu\u017ebeni katalog aplikacije Watcher"
+  },
+  "requests": {
+    "install": [],
+    "uninstall": []
+  },
+  "apps": [
+    {
+      "categories": [
+        "Connectivity"
+      ],
+      "suggestedVersionCode": "300",
+      "description": "\u010cetiri broj\u010danika, uparivanje preko Bluetootha i odabir naslova obavijesti.\nNeslu\u017ebena izvedenica projekta Gadgetbridge.\n",
+      "issueTracker": "https://github.com/ASxCRO/watcher/issues",
+      "license": "AGPL-3.0-only",
+      "name": "Watcher",
+      "sourceCode": "https://github.com/ASxCRO/watcher",
+      "summary": "Lokalno upravljanje satom Huawei Watch GT 3 Pro",
+      "added": 1798312289000,
+      "packageName": "io.github.asxcro.watcher",
+      "lastUpdated": 1798312289000
+    }
+  ],
+  "packages": {
+    "io.github.asxcro.watcher": [
+      {
+        "added": 1798312289000,
+        "apkName": "io.github.asxcro.watcher_300.apk",
+        "features": [
+          "android.hardware.bluetooth"
+        ],
+        "hash": "0480e5ef62267d5a090ba3181ebc143ce65a317e2c6fabe4619aca2671a7fbbe",
+        "hashType": "sha256",
+        "minSdkVersion": 30,
+        "nativecode": [
+          "arm64-v8a",
+          "armeabi-v7a",
+          "x86",
+          "x86_64"
+        ],
+        "packageName": "io.github.asxcro.watcher",
+        "sig": "edbbb42022f9812ca732293dad994c3c",
+        "signer": "de0c069506a7bfd90bd4a17426b9460ff8c0937727b686a80e736f4b5c0118a2",
+        "size": 75168258,
+        "targetSdkVersion": 35,
+        "uses-permission": [
+          [
+            "android.permission.BLUETOOTH",
+            null
+          ],
+          [
+            "android.permission.BLUETOOTH_ADMIN",
+            30
+          ],
+          [
+            "android.permission.BLUETOOTH_SCAN",
+            null
+          ],
+          [
+            "android.permission.BLUETOOTH_CONNECT",
+            null
+          ],
+          [
+            "android.permission.ACCESS_COARSE_LOCATION",
+            30
+          ],
+          [
+            "android.permission.ACCESS_FINE_LOCATION",
+            30
+          ],
+          [
+            "android.permission.READ_PHONE_STATE",
+            null
+          ],
+          [
+            "android.permission.READ_CONTACTS",
+            null
+          ],
+          [
+            "android.permission.WAKE_LOCK",
+            null
+          ],
+          [
+            "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+            null
+          ],
+          [
+            "android.permission.RECEIVE_BOOT_COMPLETED",
+            null
+          ],
+          [
+            "android.permission.FOREGROUND_SERVICE",
+            null
+          ],
+          [
+            "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
+            null
+          ],
+          [
+            "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+            null
+          ],
+          [
+            "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+            null
+          ],
+          [
+            "android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND",
+            null
+          ],
+          [
+            "android.permission.REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE",
+            null
+          ],
+          [
+            "android.permission.VIBRATE",
+            null
+          ],
+          [
+            "android.permission.POST_NOTIFICATIONS",
+            null
+          ],
+          [
+            "android.permission.ACCESS_NETWORK_STATE",
+            null
+          ],
+          [
+            "io.github.asxcro.watcher.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+            null
+          ]
+        ],
+        "versionCode": 300,
+        "versionName": "1.0.0"
+      }
+    ]
+  }
+}
