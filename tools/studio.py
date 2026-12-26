@@ -1,4 +1,5 @@
 """Build the Watcher Studio collection from the project's four original HWTs."""
+import lzma, tempfile
 from pathlib import Path
 from io import BytesIO
 from hashlib import sha256
@@ -8,9 +9,9 @@ from PIL import Image, ImageDraw
 import math, itertools, re
 
 root = Path("app/src/main/assets")
-out = root / "studio"
+out = Path(tempfile.mkdtemp())
 out.mkdir(exist_ok=True)
-palette = ["#d0fc55", "#ac9dff", "#ff735c", "#4de1f5", "#ffbe5e"]
+palette = ["#d0fc55", "#ac9dff", "#ff735c", "#4de1f5", "#ffbe5e","#f4f4f4","#fa72ab","#40e2a2","#fb8731","#438fff"]
 bases = ["TitaniumMinimal","DigitalPro","SportGT","TacticalOLED"]
 
 def unpack(data):
@@ -21,12 +22,12 @@ def archive(files):
     stream = BytesIO()
     with ZipFile(stream, "w") as z:
         for name, data in files.items():
-            z.writestr(ZipInfo(name),data,compress_type=ZIP_DEFLATED,compresslevel=7)
+            z.writestr(ZipInfo(name),data,compress_type=0)
     return stream.getvalue()
 
 def serialize(img, fmt):
     buf = BytesIO()
-    img.save(buf,fmt,quality=84)
+    img.save(buf,fmt,quality=74,optimize=True)
     return buf.getvalue()
 
 def style(data, design, color):
@@ -52,9 +53,22 @@ def style(data, design, color):
         for i in range(4):
             for d in [2,8]:
                 draw.arc((d,d,w-d-1,h-d-1),90*i-14,90*i+14,fill=color,width=max(1,int(r*.012)))
-    else:
+    elif design==4:
         for i in range(12):
             draw.polygon([point(i*30-1.6,.994),point(i*30+1.6,.994),point(i*30,.942)],fill=color)
+    elif design==5:
+        for i in range(48):
+            angle=i*7.5
+            draw.line([point(angle,.963),point(angle+2,.994)],fill=color,width=max(1,int(r*.012)))
+    elif design==6:
+        for i in range(4):
+            for j in range(-4,5):
+                a=i*90+j*3
+                draw.line([point(a,.928+abs(j)*.013),point(a,.992)],fill=color,width=max(1,int(r*.015)))
+    elif design==7:
+        for i in range(12):
+            a=i*30
+            draw.line([point(a-3,.99),point(a,.954),point(a+3,.99)],fill=color,width=max(1,int(r*.012)))
     return image
 
 def encode(img):
@@ -96,7 +110,7 @@ seen=set()
 for k,base in enumerate(bases):
     template=unpack((root/(base+'.hwt')).read_bytes())
     original=unpack(template['com.huawei.watchface'])
-    for design,color in itertools.product(range(5),range(5)):
+    for design,color in itertools.product(range(8),range(10)):
         name=f'W{k+1}{design+1}{color+1}'
         outer=template.copy()
         inner=original.copy()
@@ -140,5 +154,12 @@ for k,base in enumerate(bases):
             src=Image.open(BytesIO(inner[f'watchface/res/A100_{slot+1:03}.png']))
             assert decoded==src.tobytes('raw','BGRA')
         seen.add(sha256(inner['watchface.bin']).digest())
-assert len(seen)==100
+    for design in range(8):
+        files={f'W{k+1}{design+1}{i}.hwt': (out/f'W{k+1}{design+1}{i}.hwt').read_bytes() for i in range(1,11)}
+        data=archive(files)
+        packed=lzma.compress(data,preset=3)
+        assert lzma.decompress(packed)==data
+        (root/f'W{k+1}{design+1}.xz').write_bytes(packed)
+assert len(seen)==320
+print("RESULT packed",sum(p.stat().st_size for p in root.glob("W*.xz")))
 print('RESULT',len(seen),sum(p.stat().st_size for p in out.glob('*.hwt')))
