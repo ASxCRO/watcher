@@ -343,11 +343,7 @@ public class Home extends androidx.activity.ComponentActivity {
             .setNegativeButton("Odustani",null).setPositiveButton("Omogući",(d,w)->yes.run()).show();
     }
     void notificationAccess(){
-        ComponentName component=new ComponentName(this,NotificationListener.class);
-        try{
-            startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
-                .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,component.flattenToString()));
-        }catch(ActivityNotFoundException e){startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
+        nodomain.freeyourgadget.gadgetbridge.util.PermissionsUtils.openNotificationAccess(this);
     }
     final androidx.activity.result.ActivityResultLauncher<String[]> grants=registerForActivityResult(
         new androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),results->{
@@ -436,7 +432,7 @@ public class Home extends androidx.activity.ComponentActivity {
         text(body,"Obavijesti",32,WHITE);
         text(body,paused?"Prosljeđivanje pauzirano":access?"Pristup odobren":"Potreban je pristup obavijestima",15,access&&!paused?LIME:SKY);
         if(!access){
-            text(body,"Android će Watcheru omogućiti čitanje obavijesti svih aplikacija. Na sat se šalje samo ono što odabereš.",15,MUTED);
+            text(body,"Na popisu pristupa obavijestima odaberi Watcher u osobnom profilu. Time dopuštaš čitanje obavijesti svih aplikacija tog profila. Na sat se šalje samo ono što odabereš.",15,MUTED);
             action(body,"Odobri pristup obavijestima",true,this::notificationAccess);
         }
         section(body,"SVE APLIKACIJE");
@@ -543,7 +539,7 @@ public class Home extends androidx.activity.ComponentActivity {
                 if(c.getAlarmSlotCount(d)>0)action(body,"Alarmi",false,()->launch(ConfigureAlarms.class,d));
                 action(body,"Sve postavke sata",false,()->DeviceSettingsActivity.start(this,d));
             }
-            section(body,"WATCHER   /   1.0.4");
+            section(body,"WATCHER   /   1.0.5");
             text(body,"AGPLv3   ·   Gadgetbridge 2026.11.1",13,MUTED);
         }
         gap(body,24);
