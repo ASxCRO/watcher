@@ -16,14 +16,14 @@ Android može dostaviti pune obavijesti svih aplikacija. Watcher prije obrade iz
 
 ## Izgradnja
 
-JDK 21, Android SDK Platform 37.0 i Build Tools 37.0.0. Izvorni kod Gadgetbridgea pohranjen je u dijelovima u mapi vendor dok se ne uveze cijelo stablo. Skripta provjerava SHA-256 i raspakirava samo datoteke koje nedostaju. Postavi ANDROID_HOME i pokreni sljedeće naredbe.
+JDK 21, Android SDK Platform 37.0 i Build Tools 37.0.0. Izvorni kod Gadgetbridgea pohranjen je u dijelovima u mapi vendor dok se ne uveze cijelo stablo. Skripta provjerava SHA-256 i raspakirava samo datoteke koje nedostaju. Postavi ANDROID_HOME i JAVA_HOME. Na Linuxu uz Bash, Python 3 i standardne Unix alate jedna naredba pokreće provjere, gradi testni APK i provjerava potpis i dozvole. GitHub Actions nije potreban.
 
 ```sh
-bash watcher-tests/restore-source.sh
-bash watcher-tests/check.sh
-./gradlew --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process :app:assembleMainlineDebug
+bash watcher.sh debug
 ```
 
-GitHub Actions provjerava izmjene na glavnoj grani i zahtjeve za spajanje. Testni APK ima razvojni potpis. Za objavu iz oznake v1.0.0 postavi okruženje release i tajne WATCHER_KEYSTORE_BASE64, WATCHER_STORE_PASSWORD, WATCHER_ALIAS i WATCHER_KEY_PASSWORD. Za iduća izdanja prvo povećaj versionCode i versionName. Ključ čuvaj izvan repozitorija. F-Droid samostalno odlučuje o uvrštenju i potpisivanju.
+Rezultat je `build/watcher/Watcher-debug.apk`. Za lokalni potpis upotrijebi `bash watcher.sh release` s varijablama WATCHER_KEYSTORE (putanja do privatnog spremnika), WATCHER_STORE_PASSWORD, WATCHER_KEY_PASSWORD i WATCHER_ALIAS. Ne spremaj tajne u Git.
+
+Kada je usluga dostupna, GitHub Actions provjerava izmjene na glavnoj grani i zahtjeve za spajanje. Testni APK ima razvojni potpis. Za objavu iz oznake v1.0.0 postavi okruženje release i tajne WATCHER_KEYSTORE_BASE64, WATCHER_STORE_PASSWORD, WATCHER_ALIAS i WATCHER_KEY_PASSWORD. Za iduća izdanja prvo povećaj versionCode i versionName. Ključ čuvaj izvan repozitorija. F-Droid samostalno odlučuje o uvrštenju i potpisivanju.
 
 Izvorište je arhiva F-Droida nodomain.freeyourgadget.gadgetbridge_257_src.tar.gz, SHA-256 cecf87d6d20c1f557b54e6fc09bb8cadfa3b773ce8c923ba6dd2e45fdb86925c. Zadržane su licence i autorska prava izvornika. Pogledaj [izvornu dokumentaciju](UPSTREAM.md), [licencu](LICENSE), [autore](CONTRIBUTORS.rst) i [licence grafike](LICENSE.artwork). Izmjene aplikacije dostupne su pod AGPLv3.
