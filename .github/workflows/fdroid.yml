@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 18
     permissions:
       contents: write
-    environment: release
+    environment: ${{ inputs.version && 'release' || 'catalog-test' }}
     env:
       VERSION: ${{ inputs.version || 'preview-7-1' }}
       LIVE: ${{ inputs.version != '' }}
@@ -94,15 +94,15 @@ jobs:
           EOF
       - name: Potpiši katalog i provjeri potpis
         env:
-          KEY: ${{ inputs.version != '' && secrets.WATCHER_REPO_KEYSTORE || '' }}
-          PW: ${{ inputs.version != '' && secrets.WATCHER_REPO_PASSWORD || '' }}
+          KEY: ${{ secrets.WATCHER_REPO_KEYSTORE }}
+          PW: ${{ secrets.WATCHER_REPO_PASSWORD }}
           EXPECTED: ${{ vars.WATCHER_INDEX_SHA256 }}
         run: |
           set -euo pipefail
           umask 077
           trap 'rm -f config.yml index.p12' EXIT
           if [[ "$LIVE" == true ]]; then
-            test -n "$KEY" && test -n "$PW" || exit 1
+            test -n "$KEY" && test -n "$PW" || { echo 'Nedostaju tajne kataloga u okruženju release'; exit 1; }
             printf %s "$KEY" | base64 -d > index.p12
           else
             PW=$(openssl rand -hex 32); export PW
