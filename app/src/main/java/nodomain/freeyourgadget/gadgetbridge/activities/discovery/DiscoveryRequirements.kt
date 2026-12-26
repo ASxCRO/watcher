@@ -18,13 +18,12 @@ object DiscoveryRequirements {
         BLUETOOTH_ENABLED,
     }
 
-    val permissions: List<String> = buildList {
-        add(Manifest.permission.ACCESS_COARSE_LOCATION)
-        add(Manifest.permission.ACCESS_FINE_LOCATION)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            add(Manifest.permission.BLUETOOTH_SCAN)
-            add(Manifest.permission.BLUETOOTH_CONNECT)
-        }
+    private val needsLocation = Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+
+    val permissions: List<String> = if (needsLocation) {
+        listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
+    } else {
+        listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
     }
 
     fun missingPermissions(context: Context): List<String> = permissions.filter {
@@ -41,9 +40,11 @@ object DiscoveryRequirements {
         if (missingPermissions(context).isNotEmpty()) {
             return Requirement.PERMISSIONS_GRANTED
         }
-        val locationManager = context.getSystemService<LocationManager>()
-        if (locationManager == null || !LocationManagerCompat.isLocationEnabled(locationManager)) {
-            return Requirement.LOCATION_ENABLED
+        if (needsLocation) {
+            val locationManager = context.getSystemService<LocationManager>()
+            if (locationManager == null || !LocationManagerCompat.isLocationEnabled(locationManager)) {
+                return Requirement.LOCATION_ENABLED
+            }
         }
         if (!adapter.isEnabled) {
             return Requirement.BLUETOOTH_ENABLED
