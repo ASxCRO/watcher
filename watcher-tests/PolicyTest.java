@@ -2,6 +2,14 @@ package io.github.asxcro.watcher;
 
 public class PolicyTest {
     public static void main(String[] args) {
+        assert Modes.resolve(-1,-1,false,false)==Modes.OFF;
+        assert Modes.resolve(-1,-1,true,false)==Modes.TITLE;
+        assert Modes.resolve(2,-1,false,false)==Modes.FULL;
+        assert Modes.resolve(2,0,true,false)==Modes.OFF;
+        assert Modes.resolve(2,1,false,false)==Modes.TITLE;
+        assert Modes.resolve(0,2,false,false)==Modes.FULL;
+        assert Modes.resolve(2,2,true,true)==Modes.OFF;
+        assert Modes.resolve(99,-1,false,false)==Modes.OFF;
         String[] apps = {"org.telegram.messenger", "com.whatsapp"};
         assert !Titles.allowed(apps,"com.whatsapp",false);
         assert Titles.allowed(apps,"com.whatsapp",true);
