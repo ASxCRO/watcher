@@ -12,7 +12,6 @@ Builds:
     versionCode: 300
     commit: v1.0.0
     subdir: app
-    init: cd .. && bash watcher-tests/restore-source.sh
     gradle:
       - mainline
 AutoUpdateMode: None
