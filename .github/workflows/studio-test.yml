@@ -88,7 +88,8 @@ jobs:
           
           def serialize(img, fmt):
               buf = BytesIO()
-              img.save(buf,fmt,quality=74,optimize=True)
+              if fmt=='PNG':img.save(buf,fmt,compress_level=0)
+              else:img.save(buf,fmt,quality=58,optimize=True)
               return buf.getvalue()
           
           def encode(img):
@@ -325,6 +326,7 @@ jobs:
                   assert x>=0 and y>=0 and x+img.width<=466 and y+img.height<=466
                   (aod if ambient else cover).alpha_composite(img,(x,y))
               layers[0]=cover.resize((250,250),Image.Resampling.LANCZOS)
+              layers[0]=layers[0].convert('RGB').quantize(colors=32,dither=Image.Dither.NONE).convert('RGBA')
               return name,top,layers,cover,aod
           
           def build(g,j):
@@ -349,7 +351,7 @@ jobs:
               hashes=','.join(sha256(d).hexdigest().upper() for d in (desc,body)).encode()
               thumb=serialize(layers[0].convert('RGB'),'JPEG')
               result=archive({'description.xml':desc,'com.huawei.watchface':body,'hashCode':hashes,
-                  'preview/icon_small.jpg':thumb,'preview/cover.jpg':serialize(cover.convert('RGB'),'JPEG'),
+                  'preview/icon_small.jpg':thumb,'preview/cover.jpg':thumb,
                   'preview/aod.jpg':serialize(aod.convert('RGB'),'JPEG')})
               assert len(result)<2097152
               z=unpack(result)
@@ -511,8 +513,7 @@ jobs:
                       image=style(inner[key],design,palette[color])
                       changes[i]=encode(image)
                       inner[key]=serialize(image.convert('RGBA'),'PNG')
-                  for key in ('preview/cover.jpg','preview/icon_small.jpg'):
-                      outer[key]=serialize(style(outer[key],design,palette[color]),'JPEG')
+                  outer['preview/cover.jpg']=outer['preview/icon_small.jpg']=serialize(Image.open(BytesIO(inner['watchface/res/A100_001.png'])).convert('RGB'),'JPEG')
                   inner['watchface.bin']=compile_face(original['watchface.bin'],base,name,changes)
                   outer['com.huawei.watchface']=archive(inner)
                   outer['hashCode']=','.join(sha256(outer[q]).hexdigest().upper() for q in ('description.xml','com.huawei.watchface')).encode()
