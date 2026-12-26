@@ -27,7 +27,7 @@ def archive(files):
 
 def serialize(img, fmt):
     buf = BytesIO()
-    img.save(buf,fmt,quality=74,optimize=True)
+    img.save(buf,fmt,quality=55,optimize=True)
     return buf.getvalue()
 
 def style(data, design, color):
@@ -122,8 +122,7 @@ for k,base in enumerate(bases):
             image=style(inner[key],design,palette[color])
             changes[i]=encode(image)
             inner[key]=serialize(image.convert('RGBA'),'PNG')
-        for key in ('preview/cover.jpg','preview/icon_small.jpg'):
-            outer[key]=serialize(style(outer[key],design,palette[color]),'JPEG')
+        outer['preview/cover.jpg']=outer['preview/icon_small.jpg']=serialize(Image.open(BytesIO(inner['watchface/res/A100_001.png'])).convert('RGB'),'JPEG')
         inner['watchface.bin']=compile_face(original['watchface.bin'],base,name,changes)
         outer['com.huawei.watchface']=archive(inner)
         outer['hashCode']=','.join(sha256(outer[q]).hexdigest().upper() for q in ('description.xml','com.huawei.watchface')).encode()
