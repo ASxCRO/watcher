@@ -1,6 +1,6 @@
 {
   "repo": {
-    "timestamp": 1798317121000,
+    "timestamp": 1798319751000,
     "version": 20002,
     "name": "Watcher",
     "icon": "icon.png",
@@ -16,27 +16,27 @@
       "categories": [
         "Connectivity"
       ],
-      "suggestedVersionCode": "306",
-      "description": "324 broj\u010danika, Bluetooth, treninzi i upravljanje obavijestima. Identifikacija pozivatelja mo\u017ee tra\u017eiti pristup zapisniku poziva.\nNeslu\u017ebena izvedenica projekta Gadgetbridge.\n",
+      "suggestedVersionCode": "307",
+      "description": "462 broj\u010danika, uklju\u010duju\u0107i Business, Minimal i Classic, Bluetooth, treninzi i upravljanje obavijestima. Identifikacija pozivatelja mo\u017ee tra\u017eiti pristup zapisniku poziva.\nNeslu\u017ebena izvedenica projekta Gadgetbridge.\n",
       "issueTracker": "https://github.com/ASxCRO/watcher/issues",
       "license": "AGPL-3.0-only",
       "name": "Watcher",
       "sourceCode": "https://github.com/ASxCRO/watcher",
       "summary": "Lokalno upravljanje satom Huawei Watch GT 3 Pro",
-      "added": 1798317121000,
+      "added": 1798319751000,
       "packageName": "io.github.asxcro.watcher",
-      "lastUpdated": 1798317121000
+      "lastUpdated": 1798319751000
     }
   ],
   "packages": {
     "io.github.asxcro.watcher": [
       {
-        "added": 1798317121000,
-        "apkName": "io.github.asxcro.watcher_306.apk",
+        "added": 1798319751000,
+        "apkName": "io.github.asxcro.watcher_307.apk",
         "features": [
           "android.hardware.bluetooth"
         ],
-        "hash": "f4e129e0f46e566dbdf359767a05e848ed159804df45edc20e46d4b2afb21c24",
+        "hash": "35b166f89ca51569d4df0da43c389018fde80b0c81e9b555d24917a69d48796d",
         "hashType": "sha256",
         "minSdkVersion": 30,
         "nativecode": [
@@ -48,7 +48,7 @@
         "packageName": "io.github.asxcro.watcher",
         "sig": "edbbb42022f9812ca732293dad994c3c",
         "signer": "de0c069506a7bfd90bd4a17426b9460ff8c0937727b686a80e736f4b5c0118a2",
-        "size": 102117730,
+        "size": 101455598,
         "targetSdkVersion": 35,
         "uses-permission": [
           [
@@ -140,8 +140,8 @@
             null
           ]
         ],
-        "versionCode": 306,
-        "versionName": "1.0.6"
+        "versionCode": 307,
+        "versionName": "1.0.7"
       }
     ]
   }
