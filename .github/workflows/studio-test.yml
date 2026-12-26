@@ -14,14 +14,64 @@ jobs:
       - run: |
           python3 -m pip install --quiet Pillow
           python3 - <<'PY'
-          import io,zipfile,base64,shutil,subprocess
-          from PIL import Image
-          for base in ['SportGT','DigitalPro']:
-           z=zipfile.ZipFile("app/src/main/assets/"+base+".hwt")
-           i=Image.open(io.BytesIO(z.read('preview/cover.jpg')))
-           i.thumbnail((300,300))
-           buf=io.BytesIO()
-           i.save(buf,'JPEG',quality=78)
-           print("IMG",base64.b64encode(buf.getvalue()).decode())
-          print("OUT",subprocess.getoutput("fc-list | head -8").replace("\n"," "))
+          from xml.etree import ElementTree as ET
+          from struct import pack,unpack_from
+          from io import BytesIO
+          from pathlib import Path
+          from zipfile import ZipFile
+          from PIL import Image,ImageDraw,ImageFont
+          import math, itertools,lzma
+          from hashlib import sha256
+          root=Path('app/src/main/assets')
+          def var(n):
+              assert n>=0
+              return bytes([n]) if n<128 else bytes([128+(n&127)])+var(n>>7)
+          
+          def f(i,v):
+              if isinstance(v,int): return var(i*8)+var(v)
+              if isinstance(v,str): v=v.encode()
+              return var(i*8+2)+var(len(v))+v
+          
+          def coords(raw):
+              return b''.join(f(i+1,int(v)) for i,v in enumerate(raw.split(',')))
+          
+          def ref(name):
+              return name.split('_')[1].split('.')[0]
+          
+          def layout(config,title):
+              head=b''
+              for elem in config:
+                  tag={'background':0,'time':1,'date':2,'widget':3}[elem.get('label')]
+                  part=f(1,tag)+f(2,0)+f(3,0)+f(4,'')
+                  for index,child in enumerate(elem):
+                      a=child.attrib
+                      mode=int(a['ambient_mode'])
+                      kind={'single_res':1,'selected_res':2,'combined_res':3,'hand_res':5}[a['draw_type']]
+                      typ=int(a.get('value_type',0))
+                      if kind==5:
+                          item=f(1,ref(a['res_left']))+f(2,coords(a['rotate_rect']))+f(3,coords(a['rotate_point_hand']))+f(4,0)+f(5,360)+f(6,typ)+f(9,mode)
+                      else:
+                          item=b''.join(f(1,ref(x)) for x in a['res_name'].split(','))
+                          pos=coords(a['res_position'])
+                          if kind==1:item+=f(2,pos)+f(5,mode)
+                          if kind==2:item+=f(2,pos)+f(3,typ)+f(6,mode)
+                          if kind==3:item+=f(2,ref(a['res_invalid']))+f(2,ref(a['res_default']))+f(3,pos)+f(4,1)+f(5,typ)+f(6,'')+f(13,mode)
+                      part+=f(5,f(1,index)+f(2,kind)+f(kind+3,item))
+                  head+=f(1,part)
+              return head+f(2,title)+f(3,title)
+          
+          def validate_templates():
+              for name in ['DigitalPro','SportGT','TitaniumMinimal','TacticalOLED']:
+                  with ZipFile(root/(name+'.hwt')) as z,ZipFile(BytesIO(z.read('com.huawei.watchface'))) as w:
+                      b=w.read('watchface.bin')
+                      actual=b[16:16+unpack_from('<H',b,2)[0]]
+                      rendered=layout(ET.fromstring(w.read('watchface/watch_face_config.xml')),name)
+                      if actual!=rendered:
+                          i=next((i for i,(l,r) in enumerate(zip(actual,rendered)) if l!=r),0)
+                          print('OUT',name,i,actual[i:i+30].hex(),rendered[i:i+30].hex())
+                      assert actual==rendered
+              print('OUT verified four source layouts')
+          validate_templates()
+          print("OUT",list(Path('/usr/share/fonts/truetype/lato').glob('*Heavy*')))
+          
           PY
