@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_first_release:
-        description: Objavi v1.0.1 nakon provjere trajnog certifikata
+        description: Objavi v1.0.2 nakon provjere trajnog certifikata
         type: boolean
         default: false
       signing_fingerprint:
@@ -79,7 +79,7 @@ jobs:
           STORE_PASS: ${{ secrets.WATCHER_STORE_PASSWORD }}
           KEY_PASS: ${{ secrets.WATCHER_KEY_PASSWORD }}
           ALIAS: ${{ secrets.WATCHER_ALIAS }}
-          INITIAL: ${{ inputs.publish_first_release || (github.event_name == 'push' && github.event.head_commit.message == 'Publish Watcher 1.0.1') }}
+          INITIAL: ${{ inputs.publish_first_release || (github.event_name == 'push' && github.event.head_commit.message == 'Publish Watcher 1.0.2') }}
           EXPECTED: ${{ vars.WATCHER_APK_SHA256 }}
         run: |
           set -euo pipefail
@@ -114,8 +114,8 @@ jobs:
           fi
           if [[ "$INITIAL" == true ]]; then
             test "$GITHUB_REF" = refs/heads/master
-            grep -F "versionName='1.0.1'" info.txt
-            grep -F "versionCode='301'" info.txt
+            grep -F "versionName='1.0.2'" info.txt
+            grep -F "versionCode='302'" info.txt
             "$tools/apksigner" verify --print-certs-pem Watcher.apk > cert.pem
             actual=$(openssl x509 -in cert.pem -outform DER | sha256sum | cut -d' ' -f1)
             echo "APK SHA256 (certificate): $actual"
@@ -125,11 +125,11 @@ jobs:
       - name: Objavi na GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
-          INITIAL: ${{ inputs.publish_first_release || (github.event_name == 'push' && github.event.head_commit.message == 'Publish Watcher 1.0.1') }}
+          INITIAL: ${{ inputs.publish_first_release || (github.event_name == 'push' && github.event.head_commit.message == 'Publish Watcher 1.0.2') }}
         run: |
           set -euo pipefail
           if [[ "$INITIAL" == true ]]; then
-            tag=v1.0.1
+            tag=v1.0.2
             if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --silent; then
               echo "::error::Oznaka već postoji. Neću prepisati izdanje."
               exit 1
@@ -149,7 +149,7 @@ jobs:
 
   catalog:
     needs: publish
-    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_first_release == true || (github.event_name == 'push' && github.event.head_commit.message == 'Publish Watcher 1.0.1')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_first_release == true || (github.event_name == 'push' && github.event.head_commit.message == 'Publish Watcher 1.0.2')
     runs-on: ubuntu-latest
     permissions:
       actions: write
@@ -158,5 +158,5 @@ jobs:
       - name: Pokreni zasebnu objavu F-Droid kataloga
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.1' }}
+          VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.2' }}
         run: gh workflow run fdroid.yml --ref master --repo "$GITHUB_REPOSITORY" -f version="$VERSION"
