@@ -1,6 +1,6 @@
 {
   "repo": {
-    "timestamp": 1798312289000,
+    "timestamp": 1798313704000,
     "version": 20002,
     "name": "Watcher",
     "icon": "icon.png",
@@ -16,27 +16,27 @@
       "categories": [
         "Connectivity"
       ],
-      "suggestedVersionCode": "300",
+      "suggestedVersionCode": "302",
       "description": "\u010cetiri broj\u010danika, uparivanje preko Bluetootha i odabir naslova obavijesti.\nNeslu\u017ebena izvedenica projekta Gadgetbridge.\n",
       "issueTracker": "https://github.com/ASxCRO/watcher/issues",
       "license": "AGPL-3.0-only",
       "name": "Watcher",
       "sourceCode": "https://github.com/ASxCRO/watcher",
       "summary": "Lokalno upravljanje satom Huawei Watch GT 3 Pro",
-      "added": 1798312289000,
+      "added": 1798313704000,
       "packageName": "io.github.asxcro.watcher",
-      "lastUpdated": 1798312289000
+      "lastUpdated": 1798313704000
     }
   ],
   "packages": {
     "io.github.asxcro.watcher": [
       {
-        "added": 1798312289000,
-        "apkName": "io.github.asxcro.watcher_300.apk",
+        "added": 1798313704000,
+        "apkName": "io.github.asxcro.watcher_302.apk",
         "features": [
           "android.hardware.bluetooth"
         ],
-        "hash": "0480e5ef62267d5a090ba3181ebc143ce65a317e2c6fabe4619aca2671a7fbbe",
+        "hash": "51a099fadb315cc76ebe600d08971f715adc506e729262e9d1c198b4140b7e87",
         "hashType": "sha256",
         "minSdkVersion": 30,
         "nativecode": [
@@ -48,7 +48,7 @@
         "packageName": "io.github.asxcro.watcher",
         "sig": "edbbb42022f9812ca732293dad994c3c",
         "signer": "de0c069506a7bfd90bd4a17426b9460ff8c0937727b686a80e736f4b5c0118a2",
-        "size": 75168258,
+        "size": 75188738,
         "targetSdkVersion": 35,
         "uses-permission": [
           [
@@ -136,8 +136,8 @@
             null
           ]
         ],
-        "versionCode": 300,
-        "versionName": "1.0.0"
+        "versionCode": 302,
+        "versionName": "1.0.2"
       }
     ]
   }
