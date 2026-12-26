@@ -14,9 +14,14 @@ jobs:
       - run: |
           python3 -m pip install --quiet Pillow
           python3 - <<'PY'
-          import pathlib
-          for f in pathlib.Path("app/src/main/java/nodomain/freeyourgadget/gadgetbridge").rglob("*"):
-           if f.suffix not in (".java",".kt"):continue
-           for line in f.read_text().splitlines():
-            if any(k in line for k in ["PhoneCallReceiver(", "callSpec.setName(", "callSpec.name =", "TelephonyManager.ACTION_PHONE_STATE_CHANGED"]):print("RESULT",f.name,line.strip()[:160])
+          import zipfile,io,struct,xml.etree.ElementTree as ET
+          from PIL import Image
+          for base in ['DigitalPro','TitaniumMinimal','SportGT','TacticalOLED']:
+           z=zipfile.ZipFile("app/src/main/assets/"+base+".hwt")
+           w=zipfile.ZipFile(io.BytesIO(z.read('com.huawei.watchface')))
+           b=w.read('watchface.bin')
+           print('OUT',base,b[16:16+struct.unpack_from('<H',b,2)[0]].hex())
+           for e in ET.fromstring(w.read('watchface/watch_face_config.xml')):
+            print('OUT',e.get('label'),[(x.attrib,Image.open(io.BytesIO(w.read('watchface/res/'+x.get('res_name').split(',')[0]))).size if x.get('res_name','').split(',')[0] in [n.split('/')[-1] for n in w.namelist()] else '') for x in e])
+          
           PY
