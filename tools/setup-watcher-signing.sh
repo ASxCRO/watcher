@@ -3,6 +3,7 @@
 set +x
 set -euo pipefail
 umask 077
+export GH_HOST=github.com
 repo=ASxCRO/watcher
 if [[ -n "${CI:-}" || ! -t 0 ]]; then echo 'Pokreni u lokalnom terminalu.' >&2; exit 1; fi
 for cmd in gh keytool openssl base64; do command -v "$cmd" >/dev/null || { echo "Nedostaje $cmd" >&2; exit 1; }; done
@@ -35,9 +36,10 @@ if [[ ! -f "$file" ]]; then
   unset confirm
   keytool -genkeypair -keystore "$file" -storetype PKCS12 -storepass:env PW -keypass:env PW -alias watcher -keyalg RSA -keysize 4096 -validity 12000 -dname 'CN=Watcher Android'
 fi
-keytool -exportcert -alias watcher -keystore "$file" -storepass:env PW -rfc | openssl x509 -noout -fingerprint -sha256
+fp=$(keytool -exportcert -alias watcher -keystore "$file" -storepass:env PW | openssl dgst -sha256 -r | cut -d' ' -f1)
+echo "Javni SHA-256 certifikata: $fp"
 echo "Sačuvaj šifriranu sigurnosnu kopiju datoteke $dir/$file izvan Gita."
-read -r -p 'Učitaj ključ u GitHub Secrets za ASxCRO/watcher, okruženje release? [da/NE] ' consent
+read -r -p 'Učitaj ključ u GitHub Secrets za ASxCRO/watcher i objavi v1.0.0? [da/NE] ' consent
 [[ "$consent" == da ]] || exit 1
 put() { gh secret set "$1" --repo "$repo" --env release; }
 printf %s watcher | put WATCHER_ALIAS
@@ -46,4 +48,4 @@ printf %s "$PW" | put WATCHER_KEY_PASSWORD
 base64 < "$file" | tr -d '\n' | put WATCHER_KEYSTORE_BASE64
 unset PW
 echo 'Ključ je postavljen. Pokrećem provjeru potpisa na grani master.'
-gh workflow run android.yml --repo "$repo" --ref master
+gh workflow run android.yml --repo "$repo" --ref master -f publish_first_release=true -f signing_fingerprint="$fp"
