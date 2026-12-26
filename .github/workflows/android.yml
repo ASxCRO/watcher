@@ -19,17 +19,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - run: bash watcher-tests/restore-source.sh
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           java-version: '21'
           distribution: temurin
-      - uses: android-actions/setup-android@v3
-      - uses: gradle/actions/setup-gradle@v4
-      - run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Provjeri Android SDK
+        run: |
+          set -euo pipefail
+          if [[ ! -f "$ANDROID_HOME/platforms/android-37.0/android.jar" || ! -x "$ANDROID_HOME/build-tools/37.0.0/aapt2" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-37.0' 'build-tools;37.0.0'
+          fi
+          test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
+          test -x "$ANDROID_HOME/build-tools/37.0.0/aapt2"
       - run: bash watcher-tests/check.sh
       - name: Izgradi APK
         run: |
@@ -38,7 +44,7 @@ jobs:
           apk=$(find app/build/outputs/apk/mainline/release -name '*unsigned.apk' -print -quit)
           test -s "$apk"
           cp "$apk" unsigned.apk
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: unsigned
           path: unsigned.apk
@@ -54,7 +60,7 @@ jobs:
       contents: write
     environment: release
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v6
         with:
           name: unsigned
       - name: Potpiši i provjeri APK
@@ -110,3 +116,5 @@ jobs:
           fi
           printf '\nIzvorni kod: %s\n' "$GITHUB_SHA" >> notes.txt
           gh release create "$tag" Watcher.apk SHA256SUMS permissions.txt signature.txt --repo "$GITHUB_REPOSITORY" --title "Watcher $tag" --notes-file notes.txt "${args[@]}"
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url,assets --jq '.url, (.assets[] | [.name,.size,.url] | @tsv)'
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fx Watcher.apk
