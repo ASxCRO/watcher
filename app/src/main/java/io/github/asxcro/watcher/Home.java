@@ -336,6 +336,136 @@ public class Home extends androidx.activity.ComponentActivity {
                 startActivity(new Intent(this,FileInstallerActivity.class).setAction(Intent.ACTION_VIEW).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
             }catch(RuntimeException e){info("Ne mogu otvoriti brojčanik.");}
         });
+    private static final String[] MODES={"Isključeno","Samo naslov","Puni sadržaj"};
+    private void confirmContent(String scope,Runnable yes){
+        new AlertDialog.Builder(this).setTitle("Puni sadržaj na satu?")
+            .setMessage(scope+"\n\nNa satu se mogu vidjeti privatne poruke, bankovne obavijesti i podaci o pozivima. Watcher ne može vratiti sadržaj koji Android ili aplikacija sakriju.")
+            .setNegativeButton("Odustani",null).setPositiveButton("Omogući",(d,w)->yes.run()).show();
+    }
+    void notificationAccess(){
+        ComponentName component=new ComponentName(this,NotificationListener.class);
+        try{
+            startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,component.flattenToString()));
+        }catch(ActivityNotFoundException e){startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
+    }
+    final androidx.activity.result.ActivityResultLauncher<String[]> grants=registerForActivityResult(
+        new androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),results->{
+            rememberOffset();render();
+            if(results.containsValue(false))info("Neka dopuštenja nisu odobrena. Možeš ih promijeniti u Sustavu.");
+        });
+    void setup(){
+        String[] permissions={"android.permission.READ_PHONE_STATE","android.permission.READ_CONTACTS","android.permission.POST_NOTIFICATIONS"};
+        String[] labels={"Telefon za stanje poziva","Kontakti za odabir i prijenos","Obavijesti Watchera i test"};
+        java.util.ArrayList<String> keys=new java.util.ArrayList<>(),names=new java.util.ArrayList<>();
+        for(int i=0;i<permissions.length;i++){
+            if(i==2&&Build.VERSION.SDK_INT<33)continue;
+            if(checkSelfPermission(permissions[i])!=0){keys.add(permissions[i]);names.add(labels[i]);}
+        }
+        if(keys.isEmpty()){info("Telefon, kontakti i obavijesti Watchera već su odobreni.");return;}
+        boolean[] chosen=new boolean[keys.size()];java.util.Arrays.fill(chosen,true);
+        new AlertDialog.Builder(this).setTitle("Odaberi dopuštenja")
+            .setMultiChoiceItems(names.toArray(new String[0]),chosen,(d,i,v)->chosen[i]=v)
+            .setNegativeButton("Odustani",null).setPositiveButton("Nastavi",(d,w)->{
+                java.util.ArrayList<String> selected=new java.util.ArrayList<>();
+                for(int i=0;i<chosen.length;i++)if(chosen[i])selected.add(keys.get(i));
+                if(!selected.isEmpty())grants.launch(selected.toArray(new String[0]));
+            }).show();
+    }
+    void exceptions(){
+        SharedPreferences prefs=Privacy.prefs(this);
+        java.util.Map<String,String> apps=new java.util.HashMap<>();
+        for(String key:Privacy.sources)apps.put(key,key);
+        for(String key:prefs.getAll().keySet())if(key.startsWith("mode:"))apps.put(key.substring(5),key.substring(5));
+        for(int i=0;i<Privacy.pkgs.length;i++)if(prefs.getBoolean(Privacy.pkgs[i],false))apps.put(Privacy.pkgs[i],Privacy.names[i]);
+        android.content.pm.PackageManager pm=getPackageManager();
+        for(android.content.pm.ResolveInfo a:pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)){
+            apps.put(a.activityInfo.packageName,a.loadLabel(pm).toString());
+        }
+        apps.remove(getPackageName());
+        java.util.ArrayList<String> ordered=new java.util.ArrayList<>(apps.keySet());
+        ordered.sort((a,b)->apps.get(a).compareToIgnoreCase(apps.get(b)));
+        LinearLayout panel=group(null,false);panel.setPadding(dp(16),dp(10),dp(16),0);
+        EditText search=new EditText(this);search.setHint("Naziv ili paket aplikacije");search.setSingleLine(true);panel.addView(search,-1,-2);
+        ListView list=new ListView(this);panel.addView(list,-1,dp(360));
+        java.util.ArrayList<String> shown=new java.util.ArrayList<>();
+        ArrayAdapter<String> rows=new ArrayAdapter<>(this,android.R.layout.simple_list_item_2,android.R.id.text1,shown){
+            @Override public View getView(int pos,View recycled,ViewGroup parent){
+                View v=super.getView(pos,recycled,parent);
+                String key=shown.get(pos);
+                TextView name=v.findViewById(android.R.id.text1),mode=v.findViewById(android.R.id.text2);
+                name.setText(apps.get(key));name.setTextColor(WHITE);
+                int choice=Modes.resolve(prefs.getInt("default_mode",-1),prefs.getInt("mode:"+key,-1),prefs.getBoolean(key,false),false);
+                mode.setText(MODES[choice]+(prefs.contains("mode:"+key)?"   ·   iznimka":""));mode.setTextColor(choice==0?MUTED:LIME);
+                return v;
+            }
+        };
+        list.setAdapter(rows);
+        Runnable filter=()->{
+            String q=search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+            shown.clear();
+            for(String key:ordered)if((apps.get(key)+" "+key).toLowerCase(java.util.Locale.ROOT).contains(q))shown.add(key);
+            rows.notifyDataSetChanged();
+        };
+        search.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){filter.run();}
+            public void afterTextChanged(android.text.Editable e){}
+        });
+        filter.run();
+        list.setOnItemClickListener((v,item,pos,id)->{
+            String key=shown.get(pos);
+            new AlertDialog.Builder(this).setTitle(apps.get(key)+"\n"+key)
+                .setSingleChoiceItems(new String[]{"Prema glavnoj postavci","Isključeno","Samo naslov","Puni sadržaj"},prefs.getInt("mode:"+key,-1)+1,(dialog,i)->{
+                    dialog.dismiss();
+                    Runnable save=()->{
+                        if(i==0)prefs.edit().remove("mode:"+key).apply();else prefs.edit().putInt("mode:"+key,i-1).apply();
+                        rows.notifyDataSetChanged();
+                    };
+                    if(i==3)confirmContent(apps.get(key),save);else save.run();
+                }).show();
+        });
+        new AlertDialog.Builder(this).setTitle("Aplikacije   /   "+ordered.size()).setView(panel)
+            .setPositiveButton("Gotovo",null).setOnDismissListener(d->{rememberOffset();render();}).show();
+    }
+    void messages(LinearLayout body){
+        SharedPreferences prefs=Privacy.prefs(this);
+        int mode=prefs.getInt("default_mode",-1);
+        boolean paused=prefs.getBoolean("paused",false);
+        boolean access=getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(new ComponentName(this,NotificationListener.class));
+        text(body,"Obavijesti",32,WHITE);
+        text(body,paused?"Prosljeđivanje pauzirano":access?"Pristup odobren":"Potreban je pristup obavijestima",15,access&&!paused?LIME:SKY);
+        if(!access){
+            text(body,"Android će Watcheru omogućiti čitanje obavijesti svih aplikacija. Na sat se šalje samo ono što odabereš.",15,MUTED);
+            action(body,"Odobri pristup obavijestima",true,this::notificationAccess);
+        }
+        section(body,"SVE APLIKACIJE");
+        text(body,mode<0?"Dosadašnji odabir izvora":MODES[mode],23,WHITE);
+        action(body,"Puni sadržaj svih aplikacija",access&&mode!=2,()->confirmContent("Vrijedi za postojeće i buduće aplikacije, osim iznimaka.",()->{
+            prefs.edit().putInt("default_mode",2).putBoolean("paused",false).apply();render();
+        }));
+        action(body,"Samo naslovi",false,()->{prefs.edit().putInt("default_mode",1).apply();render();});
+        action(body,"Samo odabrane aplikacije",false,()->{prefs.edit().putInt("default_mode",0).apply();render();exceptions();});
+        int count=0;for(String key:prefs.getAll().keySet())if(key.startsWith("mode:"))count++;
+        action(body,"Aplikacije i iznimke   /   "+count,false,this::exceptions);
+        action(body,paused?"Nastavi prosljeđivanje":"Pauziraj sve obavijesti",false,()->{prefs.edit().putBoolean("paused",!paused).apply();render();});
+        text(body,"Iznimke imaju prednost. Pauza se odnosi na obavijesti, ne na zasebni signal poziva. SMS i RCS stižu preko aplikacije za poruke.",14,MUTED);
+        Switch screen=new Switch(this);screen.setText("Šalji i dok je zaslon uključen");screen.setTextColor(WHITE);screen.setMinHeight(dp(56));
+        screen.setChecked(prefs.getBoolean("awake",true));screen.setOnCheckedChangeListener((v,on)->prefs.edit().putBoolean("awake",on).apply());body.addView(screen,-1,-2);
+        section(body,"POZIVI I KONTAKTI");
+        boolean calls=checkSelfPermission("android.permission.READ_PHONE_STATE")==0;
+        boolean contacts=checkSelfPermission("android.permission.READ_CONTACTS")==0;
+        text(body,"Telefon   "+(calls?"✓":"—")+"     Kontakti   "+(contacts?"✓":"—"),16,WHITE);
+        action(body,"Postavi dopuštenja",false,this::setup);
+        GBDevice d=watch();
+        if(contacts&&d!=null&&d.getDeviceCoordinator().getContactsSlotCount(d)>0)
+            action(body,"Odaberi kontakte za sat",false,()->launch(ConfigureContacts.class,d));
+        if(access)action(body,"Upravljaj pristupom",false,this::notificationAccess);
+        action(body,"Probna obavijest za 10 sekundi",false,()->{
+            if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},7);return;}
+            timer.postDelayed(()->sendBroadcast(new Intent(this,Probe.class)),10000);info("Provjeri sat za 10 sekundi.");
+        });
+    }
     void go(int target){if(page==target){scroll.smoothScrollTo(0,0);return;}rememberOffset();page=target;transition=true;render();}
     void render(){
         back.setEnabled(page!=0);
@@ -394,27 +524,7 @@ public class Home extends androidx.activity.ComponentActivity {
             text(body,"Odabir mijenja samo pregled. Za instalaciju poveži sat i potvrdi prijenos u sljedećem koraku.",15,MUTED);
         }else if(page==4){data(body);
         }else if(page==2){
-            text(body,"Obavijesti",32,WHITE);
-            ComponentName listener=new ComponentName(this,NotificationListener.class);
-            boolean access=getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(listener);
-            text(body,"Android može dostaviti pune obavijesti svih aplikacija, uključujući banke. Watcher na sat šalje samo naslove odabranih izvora. Naslov može sadržavati privatne podatke.",15,MUTED);
-            action(body,access?"Pristup odobren   /   Upravljaj":"Odobri pristup obavijestima",!access,()->startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
-            action(body,"Probna obavijest za 10 sekundi",false,()->{
-                if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},7);return;}
-                timer.postDelayed(()->sendBroadcast(new Intent(this,Probe.class)),10000);info("Zaključaj zaslon za provjeru.");
-            });
-            section(body,"IZVORI   /   SAMO NASLOVI");
-            text(body,"SMS i RCS koriste Google poruke. Filtriraju se naslovi s četiri uzastopne znamenke.",14,MUTED);
-            for(int i=0;i<Privacy.pkgs.length;i++){
-                String key=Privacy.pkgs[i];
-                Switch sw=new Switch(this);sw.setText(Privacy.names[i]);sw.setTextSize(15);sw.setTextColor(WHITE);
-                sw.setBackground(shape(CARD,15));sw.setMinHeight(dp(54));sw.setPadding(dp(15),dp(8),dp(15),dp(8));
-                sw.setChecked(Privacy.prefs(this).getBoolean(key,false));
-                sw.setThumbTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked},{}},new int[]{LIME,MUTED}));
-                sw.setTrackTintList(android.content.res.ColorStateList.valueOf(0xff505665));
-                sw.setOnCheckedChangeListener((v,on)->Privacy.prefs(this).edit().putBoolean(key,on).apply());
-                gap(body,5);body.addView(sw,-1,-2);
-            }
+            messages(body);
         }else{
             text(body,"Sustav",32,WHITE);
             section(body,"VEZA I BATERIJA");
@@ -433,7 +543,7 @@ public class Home extends androidx.activity.ComponentActivity {
                 if(c.getAlarmSlotCount(d)>0)action(body,"Alarmi",false,()->launch(ConfigureAlarms.class,d));
                 action(body,"Sve postavke sata",false,()->DeviceSettingsActivity.start(this,d));
             }
-            section(body,"WATCHER   /   1.0.3");
+            section(body,"WATCHER   /   1.0.4");
             text(body,"AGPLv3   ·   Gadgetbridge 2026.11.1",13,MUTED);
         }
         gap(body,24);
