@@ -1,0 +1,7 @@
+<resources>
+    <string name="watcher_discovery_title">Watch discovery</string>
+    <string name="watcher_discovery_nearby">Allow Watcher to access nearby devices to find your watch.</string>
+    <string name="watcher_discovery_legacy">This Android version requires location permission to discover your watch via Bluetooth.</string>
+    <string name="watcher_discovery_settings">Open settings</string>
+    <string name="watcher_discovery_request">Request permission</string>
+</resources>
