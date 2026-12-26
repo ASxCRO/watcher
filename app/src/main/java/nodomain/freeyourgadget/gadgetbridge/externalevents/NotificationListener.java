@@ -365,7 +365,7 @@ public class NotificationListener extends NotificationListenerService {
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn, RankingMap rankingMap) {
-        sbn = io.github.asxcro.watcher.Privacy.titleOnly(this, sbn);
+        sbn = io.github.asxcro.watcher.Privacy.forward(this, sbn);
         if (sbn == null) return;
 
         notificationStack.remove(sbn.getPackageName());
@@ -993,7 +993,7 @@ public class NotificationListener extends NotificationListenerService {
 
     @Override
     public void onNotificationRemoved(StatusBarNotification sbn) {
-        sbn = io.github.asxcro.watcher.Privacy.titleOnly(this, sbn);
+        sbn = io.github.asxcro.watcher.Privacy.forward(this, sbn);
         if (sbn == null) return;
 
         notificationStack.remove(sbn.getPackageName());
@@ -1163,11 +1163,12 @@ public class NotificationListener extends NotificationListenerService {
          * Hope it does not filter out too much, we will see...
          */
 
-        if (source.equals("android") ||
+        boolean watcherFull=io.github.asxcro.watcher.Privacy.full(this,source);
+        if (!watcherFull && (source.equals("android") ||
                 source.equals("com.android.systemui") ||
                 source.equals("com.android.dialer") ||
                 source.equals("com.google.android.dialer") ||
-                source.equals("com.cyanogenmod.eleven")) {
+                source.equals("com.cyanogenmod.eleven"))) {
             if (isOtherUser(sbn)) {
                 final boolean ignoreOtherUsers = prefs.getBoolean("notifications_ignore_other_users", false);
                 if (ignoreOtherUsers) {
@@ -1188,7 +1189,7 @@ public class NotificationListener extends NotificationListenerService {
             }
         }
 
-        if (!NotificationAppRules.INSTANCE.shouldSend(appConfig, NotificationAppRepository.INSTANCE.getDefaultAction())) {
+        if (!watcherFull && !NotificationAppRules.INSTANCE.shouldSend(appConfig, NotificationAppRepository.INSTANCE.getDefaultAction())) {
             if (prefs.getBoolean("notification_calls_ignore_application_list", true) && isVoipCallNotification(sbn, prefs)) {
                 LOG.debug("Allowing VoIP call notification from {}, calls ignore the application list", source);
                 return false;
@@ -1276,7 +1277,7 @@ public class NotificationListener extends NotificationListenerService {
         // Check for screen on when posting the notification; for removal, the screen
         // has to be on (obviously)
         if (!remove) {
-            if (!settings.getWhenScreenOn()) {
+            if (!io.github.asxcro.watcher.Privacy.whenAwake(this,settings.getWhenScreenOn())) {
                 final PowerManager powermanager = (PowerManager) getSystemService(POWER_SERVICE);
                 if (powermanager != null && powermanager.isScreenOn()) {
                     if (!isDreaming) {
@@ -1290,7 +1291,7 @@ public class NotificationListener extends NotificationListenerService {
             }
         }
 
-        if (settings.getIgnoreLowPriority()) {
+        if (settings.getIgnoreLowPriority() && !io.github.asxcro.watcher.Privacy.full(this,source)) {
             Boolean isImportant = null;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && notification.getChannelId() != null) {
                 String channel_id = notification.getChannelId();
