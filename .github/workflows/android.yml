@@ -46,12 +46,12 @@ jobs:
           test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
           test -x "$ANDROID_HOME/build-tools/37.0.0/aapt2"
       - run: bash watcher-tests/check.sh
-      - name: Izradi i provjeri 462 brojčanika
+      - name: Izradi i provjeri 24 brojčanika
         run: |
           python3 -m venv "$RUNNER_TEMP/studio"
           "$RUNNER_TEMP/studio/bin/pip" install --quiet Pillow==11.3.0
-          "$RUNNER_TEMP/studio/bin/python" tools/studio.py
           "$RUNNER_TEMP/studio/bin/python" tools/layouts.py
+          rm app/src/main/assets/{DigitalPro,SportGT,TacticalOLED,TitaniumMinimal}.hwt
       - name: Izgradi APK
         run: |
           set -euo pipefail
@@ -59,10 +59,20 @@ jobs:
           apk=$(find app/build/outputs/apk/mainline/release -name '*unsigned.apk' -print -quit)
           test -s "$apk"
           cp "$apk" unsigned.apk
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          with ZipFile("unsigned.apk") as apk, ZipFile("Studio-HWT.zip") as studio:
+              names={p for p in apk.namelist() if p.endswith(".hwt")}
+              assert len(names)==24 and names=={"assets/"+n for n in studio.namelist()}
+              for n in studio.namelist():assert apk.read("assets/"+n)==studio.read(n)
+          PY
       - uses: actions/upload-artifact@v5
         with:
           name: unsigned
-          path: unsigned.apk
+          path: |
+            unsigned.apk
+            Studio.jpg
+            Studio-HWT.zip
           retention-days: 1
           if-no-files-found: error
 
@@ -107,7 +117,7 @@ jobs:
           else
             test -n "$STORE" && test -n "$STORE_PASS" && test -n "$KEY_PASS" && test -n "$ALIAS" || { echo "::error::Nepotpune tajne za potpisivanje"; exit 1; }
             printf %s "$STORE" | base64 -d > "$key"
-            echo "Izravno povezivanje spremljenog sata, prikaz stanja veze i omiljeni rasporedi u Studiju. APK je potpisan ključem projekta Watcher." > notes.txt
+            echo "Studio donosi 24 nova brojčanika za GT 3 Pro umjesto stare zbirke. APK je potpisan ključem projekta Watcher." > notes.txt
           fi
           "$tools/apksigner" sign --ks "$key" --ks-key-alias "$ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out Watcher.apk unsigned.apk
           "$tools/apksigner" verify --verbose --print-certs Watcher.apk > signature.txt
@@ -154,7 +164,7 @@ jobs:
             args=(--target "$GITHUB_SHA" --prerelease)
           fi
           printf '\nIzvorni kod: %s\n' "$GITHUB_SHA" >> notes.txt
-          gh release create "$tag" Watcher.apk SHA256SUMS permissions.txt signature.txt --repo "$GITHUB_REPOSITORY" --title "Watcher $tag" --notes-file notes.txt "${args[@]}"
+          gh release create "$tag" Watcher.apk SHA256SUMS permissions.txt signature.txt Studio.jpg Studio-HWT.zip --repo "$GITHUB_REPOSITORY" --title "Watcher $tag" --notes-file notes.txt "${args[@]}"
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url,assets --jq '.url, (.assets[] | [.name,.size,.url] | @tsv)'
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fx Watcher.apk
 
