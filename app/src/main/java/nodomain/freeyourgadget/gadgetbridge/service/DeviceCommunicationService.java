@@ -39,6 +39,7 @@ import android.Manifest;
 import android.app.ActivityManager;
 import android.app.ApplicationExitInfo;
 import android.app.Service;
+import io.github.asxcro.watcher.WatcherCore;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.content.BroadcastReceiver;
@@ -271,6 +272,7 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
 
                 GBDevice.DeviceUpdateSubject subject = (GBDevice.DeviceUpdateSubject) intent.getSerializableExtra(GBDevice.EXTRA_UPDATE_SUBJECT);
 
+                if(subject==GBDevice.DeviceUpdateSubject.DEVICE_STATE)WatcherCore.state(DeviceCommunicationService.this,device);
                 if (subject == GBDevice.DeviceUpdateSubject.DEVICE_STATE && device.isInitialized()) {
                     //Store the time the device was initialized for optional sorting in Control Center
                     GBApplication.getDeviceSpecificSharedPrefs(device.getAddress())
@@ -393,6 +395,9 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
         LOG.debug("DeviceCommunicationService is being created");
         super.onCreate();
         logLastExitReason();
+        WatcherCore.exit(this);
+        WatcherCore.log(this,"Pokretanje usluge");
+        WatcherCore.refresh(this);
         mFactory = new DeviceSupportFactory(this);
         deviceReceiversManager = new DeviceReceiversManager(this);
 
@@ -458,6 +463,7 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                     retrySeconds=Math.min(180,retrySeconds*2);
                 } else retrySeconds=15;
             }catch(RuntimeException e){
+                WatcherCore.log(this,"Odgoda · "+e.getClass().getSimpleName());
                 LOG.warn("Link recovery deferred",e);
                 delay=120;
             }
@@ -479,6 +485,7 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
             if(device.getState()!=GBDevice.State.NOT_CONNECTED &&
                device.getState()!=GBDevice.State.WAITING_FOR_RECONNECT)continue;
             if(device.isBusy() || !device.getDeviceCoordinator().isConnectable())continue;
+            WatcherCore.log(this,"Automatski pokušaj povezivanja");
             attempted=true;
             connectToDevice(device,false);
         }
@@ -1068,6 +1075,7 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
     @Override
     public void onDestroy() {
         linkTimer.removeCallbacks(checkLink);
+        WatcherCore.log(this,"Zaustavljanje usluge");
         if (hasPrefs()) {
             getPrefs().getPreferences().unregisterOnSharedPreferenceChangeListener(this);
         }
