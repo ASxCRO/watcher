@@ -1,0 +1,198 @@
+name: Watcher unit
+on:
+  push:
+    branches: [watcher-v3-qa]
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          cat >LinkEngine.java <<'JAVA'
+          package io.github.asxcro.watcher;
+          
+          import java.util.HashMap;
+          
+          /** Time is monotonic. A session is scoped to one saved Bluetooth address. */
+          public final class LinkEngine {
+              public enum Step { START, WAIT, READY, BUSY, AUTH, TIMEOUT, BLOCKED, IDLE }
+              public enum State { Disabled, PermissionRequired, BluetoothOff, Disconnected, Discovering,
+                  Connecting, Authenticating, NegotiatingCapabilities, Synchronizing, Connected,
+                  Degraded, Recovering, Suspended, Error }
+              static final class Session {
+                  long start,next,phaseStart,epoch;
+                  State state=State.Disconnected;
+                  int attempts;
+                  Session(long now,long generation){ start=next=phaseStart=now; epoch=generation; }
+              }
+              private final HashMap<String,Session> sessions=new HashMap<>();
+              private long sequence;
+              public synchronized void cancel(String id){sessions.remove(id);}
+              synchronized long epoch(String id){Session s=sessions.get(id);return s==null?-1:s.epoch;}
+              synchronized boolean current(String id,long ticket){return ticket>=0&&ticket==epoch(id);}
+              public static boolean offline(String phase){
+                  return "NOT_CONNECTED".equals(phase)||"WAITING_FOR_RECONNECT".equals(phase)||"WAITING_FOR_SCAN".equals(phase);
+              }
+              static State phase(String status,boolean busy,boolean permission,boolean bt,boolean enabled){
+                  if(!enabled)return State.Disabled;
+                  if(!permission)return State.PermissionRequired;
+                  if(!bt)return State.BluetoothOff;
+                  if(busy)return State.Suspended;
+                  return switch(status){
+                      case "INITIALIZED" -> State.Connected;
+                      case "WAITING_FOR_SCAN" -> State.Discovering;
+                      case "WAITING_FOR_RECONNECT" -> State.Recovering;
+                      case "CONNECTING" -> State.Connecting;
+                      case "AUTHENTICATING" -> State.Authenticating;
+                      case "CONNECTED","INITIALIZING" -> State.NegotiatingCapabilities;
+                      case "AUTHENTICATION_REQUIRED" -> State.Error;
+                      default -> State.Disconnected;
+                  };
+              }
+              static long limit(State state){
+                  return switch(state){
+                      case Connecting -> 35000;
+                      case Authenticating -> 60000;
+                      case NegotiatingCapabilities -> 45000;
+                      default -> 90000;
+                  };
+              }
+              synchronized Step view(String id,String status,boolean busy,boolean allowed,long now){
+                  if(!allowed)return Step.BLOCKED;
+                  if("INITIALIZED".equals(status))return Step.READY;
+                  if(busy)return Step.BUSY;
+                  if("AUTHENTICATION_REQUIRED".equals(status))return Step.AUTH;
+                  Session s=sessions.get(id);
+                  if(s==null)return offline(status)?Step.IDLE:Step.WAIT;
+                  return now-s.start>=90000||now-s.phaseStart>=limit(s.state)?Step.TIMEOUT:Step.WAIT;
+              }
+              public synchronized Step check(String id,String status,boolean busy,boolean allowed,boolean manual,long now){
+                  Step step=view(id,status,busy,allowed,now);
+                  if(step!=Step.IDLE&&step!=Step.WAIT&&step!=Step.TIMEOUT){cancel(id);return step;}
+                  Session s=sessions.get(id);
+                  if(step==Step.TIMEOUT){
+                      if(!offline(status))return step;
+                      cancel(id);
+                      if(!manual)return step;
+                      s=null;
+                  }
+                  if(s==null){
+                      if(!manual&&offline(status))return Step.IDLE;
+                      sessions.put(id,s=new Session(now,++sequence));
+                  }
+                  State state=phase(status,busy,allowed,true,true);
+                  if(s.state!=state){s.state=state;s.phaseStart=now;}
+                  if(!offline(status))return Step.WAIT;
+                  if(now<s.next||s.attempts>=3)return Step.WAIT;
+                  long jitter=Math.floorMod(id.hashCode()*31L+s.epoch,1801);
+                  s.next=now+(15000L<<s.attempts++)+jitter;
+                  s.epoch=++sequence;
+                  return Step.START;
+              }
+          }
+          JAVA
+          cat >LinkTest.java <<'JAVA'
+          package io.github.asxcro.watcher;
+          import static io.github.asxcro.watcher.LinkEngine.Step.*;
+          public class LinkTest {
+              static final String OFF="NOT_CONNECTED";
+              public static void main(String[] args) {
+                  LinkEngine e=new LinkEngine();
+                  assert e.check("a",OFF,false,true,false,0)==IDLE;
+                  assert e.check("a",OFF,false,true,true,0)==START;
+                  for(int i=1;i<15000;i++)assert e.check("a",OFF,false,true,true,i)==WAIT;
+                  assert e.check("b",OFF,false,true,true,123)==START;
+                  assert e.check("a","WAITING_FOR_RECONNECT",false,true,false,17000)==START;
+                  assert e.check("a","WAITING_FOR_SCAN",false,true,false,50000)==START;
+                  assert e.check("a",OFF,false,true,false,80000)==WAIT;
+                  assert e.check("a",OFF,false,true,false,90000)==TIMEOUT;
+                  assert e.check("a",OFF,false,true,false,91000)==IDLE;
+                  assert e.check("b",OFF,false,false,false,20000)==BLOCKED;
+                  assert e.check("b",OFF,false,true,false,20001)==IDLE;
+                  for(String state:new String[]{"CONNECTING","CONNECTED","INITIALIZING","AUTHENTICATING"}){
+                      e.cancel("a");
+                      assert e.check("a",state,false,true,true,0)==WAIT;
+                      assert e.check("a",state,false,true,true,30000)==WAIT;
+                      assert e.check("a",state,false,true,false,90000)==TIMEOUT;
+                  }
+                  assert e.check("a","AUTHENTICATION_REQUIRED",false,true,true,0)==AUTH;
+                  assert e.check("a",OFF,true,true,true,0)==BUSY;
+                  assert e.check("a",OFF,false,true,true,1)==START;
+                  assert e.check("a","INITIALIZED",false,true,false,5)==READY;
+                  assert e.check("a",OFF,false,true,false,30000)==IDLE;
+                  assert e.check("a",OFF,false,true,true,31000)==START;
+                  e.cancel("a");
+                  assert e.check("a",OFF,false,true,false,65000)==IDLE;
+                  for(int t=0;t<1000;t++){
+                      LinkEngine test=new LinkEngine();
+                      int starts=0;
+                      for(int ms=0;ms<90000;ms+=1+t){
+                          if(test.check("one",OFF,false,true,ms==0,ms)==START)starts++;
+                      }
+                      assert starts==3;
+                  }
+                  for(int i=0;i<1000;i++){
+                      String id="virtual"+i;
+                      assert e.check(id,OFF,false,true,true,0)==START;
+                      long old=e.epoch(id);
+                      assert e.check(id,"AUTHENTICATING",false,true,false,1200)==WAIT;
+                      assert e.check(id,"AUTHENTICATING",false,true,false,62000)==TIMEOUT;
+                      e.cancel(id);
+                      assert !e.current(id,old);
+                      assert e.check(id,OFF,false,true,true,64000)==START;
+                      assert e.check(id,"INITIALIZED",false,true,false,65000)==READY;
+                      assert !e.current(id,old);
+                  }
+                  System.out.println("Watcher: connection policy passed");
+              }
+          }
+          JAVA
+          cat >Rules.java <<'JAVA'
+          package io.github.asxcro.watcher;
+          import java.util.*;
+          import java.util.regex.Pattern;
+          
+          final class Rules {
+              static final Pattern MONEY=Pattern.compile("bank|revolut|paypal|erste|zaba|pbz|keks.pay|wise\\.|transferwise|aircash|fintech|coinbase|binance|n26|monzo|wallet|m-token|m.token|kartic|transakc|iban|raspoloživ|stanje računa|uplata|isplata|payment|balance|[€$£]|\\b(?:eur|usd|gbp|hrk)\\b|(?:\\d[ -]?){13,19}",Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE);
+              static final Pattern CODE=Pattern.compile("authenticator|autentifik|otp|verification|passcode|lozink|jednokrat|potvrdi prijavu|sigurnosni kod|\\b[0-9]{4,8}\\b",Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE);
+              static String mask(String source,String value){
+                  String all=source+" "+value;
+                  if(MONEY.matcher(all).find())return "Nova bankovna obavijest";
+                  if(CODE.matcher(all).find())return "Zaštićena obavijest";
+                  return null;
+              }
+              static boolean window(int start,int end,int minute){
+                  return start==end|| (start<end ? minute>=start&&minute<end : minute>=start||minute<end);
+              }
+              static int choose(int current,int next){return Math.max(current,next);}
+              private static final Map<String,Long> recent=new LinkedHashMap<>();
+              static synchronized boolean accept(String pkg,int fingerprint,long now,int seconds){
+                  String key=pkg+"#"+fingerprint;
+                  if(now-recent.getOrDefault(key,-1000000L)<2500||now-recent.getOrDefault(pkg,-1000000L)<seconds*1000L)return false;
+                  while(recent.size()>1022)recent.remove(recent.keySet().iterator().next());
+                  recent.put(key,now);recent.put(pkg,now);return true;
+              }
+          }
+          JAVA
+          cat >ShieldTest.java <<'JAVA'
+          package io.github.asxcro.watcher;
+          public class ShieldTest {
+              public static void main(String[] args){
+                  assert Rules.mask("com.revolut","Stigla poruka")!=null;
+                  assert Rules.mask("com.whatsapp","Kod 123456")!=null;
+                  assert Rules.mask("org.signal","4111 1111 1111 1111")!=null;
+                  assert Rules.mask("org.signal","Vidimo se") == null;
+                  assert Rules.choose(1,3)==3 && Rules.choose(3,2)==3;
+                  for(int i=0;i<1440;i++)assert Rules.window(1380,420,i)==(i>=1380||i<420);
+                  for(int i=0;i<10000;i++){
+                      assert Rules.accept("app",i,10000+i,0);
+                      assert !Rules.accept("app",i,10000+i,0);
+                  }
+                  assert !Rules.accept("app",12345,20000,60);
+                  System.out.println("Shield, conflict ordering, overnight schedules and 10000 duplicate pairs passed");
+              }
+          }
+          JAVA
+          javac -d . *.java
+          java -ea io.github.asxcro.watcher.LinkTest
+          java -ea io.github.asxcro.watcher.ShieldTest
