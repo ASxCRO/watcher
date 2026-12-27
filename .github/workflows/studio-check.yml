@@ -1,0 +1,115 @@
+name: Watcher Studio Playback
+on:
+  push:
+    branches: [watcher-v3-qa]
+    paths: ['.github/workflows/studio-check.yml']
+permissions:
+  contents: read
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 42
+    steps:
+      - name: Fetch signed package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          for i in {1..95}; do
+            if gh release download v3.0.2 --repo "$GITHUB_REPOSITORY" -p Watcher.apk -p SHA256SUMS --clobber; then break; fi
+            sleep 15
+          done
+          sha256sum -c SHA256SUMS
+      - name: Android 16 emulator
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          sudo chmod 666 /dev/kvm
+          sdkmanager "platform-tools" "emulator" "system-images;android-36;google_apis;x86_64" >/dev/null
+          echo no | avdmanager create avd -n watchertest -k "system-images;android-36;google_apis;x86_64" -d pixel_6 --force
+          emulator -list-avds
+          emulator -avd watchertest -no-window -no-audio -no-snapshot -gpu swiftshader -no-boot-anim > /tmp/emu.log 2>&1 &
+          timeout 90 adb wait-for-device || { tail /tmp/emu.log; exit 1; }
+          for i in {1..90};do if adb shell getprop sys.boot_completed | grep -q 1; then break;fi;sleep 3;done
+          adb shell input keyevent 82
+          adb shell settings put secure immersive_mode_confirmations confirmed
+          adb shell wm size 1200x2670
+          adb shell wm density 395
+          adb install Watcher.apk
+          adb shell am start -W -n io.github.asxcro.watcher/.Home
+          mkdir results
+          python3 - <<'PY'
+          import subprocess as sp,time,re,xml.etree.ElementTree as ET
+          def adb(*args):return sp.check_output(['adb',*args])
+          def snap(name,expected):
+              time.sleep(2)
+              adb('shell','uiautomator','dump','/sdcard/window.xml')
+              root=ET.fromstring(adb('exec-out','cat','/sdcard/window.xml'))
+              items={}
+              for n in root.iter('node'):
+                  for k in ('text','content-desc'):
+                      if n.get(k):items[n.get(k)]=n.get('bounds')
+              print(name, list(items)[:18])
+              for label in list(items):items.setdefault(label.casefold(),items[label])
+              assert expected.casefold() in items,(name,expected)
+              data=adb('exec-out','screencap','-p')
+              assert data.startswith(b'\x89PNG') and len(data)>10000
+              open('results/'+name+'.png','wb').write(data)
+              return items
+          def tap(items,label):
+              x,y,r,b=map(int,re.findall(r'\d+',items[label.casefold()]))
+              adb('shell','input','tap',str((x+r)//2),str((y+b)//2))
+          page=snap('01-Uvod','Kasnije')
+          tap(page,'Kasnije')
+          page=snap('02-Sat','WATCHER')
+          tap(page,'Brojčanici')
+          page=snap('03-studio','Titanium Minimal')
+          if 'uredi vlastiti nacrt' not in page:
+              adb('shell','input','swipe','40','2170','40','1650','350')
+              page=snap('04-settings','Uredi vlastiti nacrt')
+          tap(page,'Uredi vlastiti nacrt')
+          page=snap('05-platno','Dodaj')
+          tap(page,'Dodaj')
+          page=snap('06-odabir','Koraci')
+          tap(page,'Koraci')
+          page=snap('07-mjerenje','Vrijednosti')
+          tap(page,'Vrijednosti')
+          page=snap('08-max','Simulacija   ·   maksimum')
+          tap(page,'2D / 3D')
+          page=snap('09-model','Poništi')
+          tap(page,'Poništi')
+          page=snap('10-undo','Ponovi')
+          tap(page,'Ponovi')
+          page=snap('11-redo','Zatvori')
+          tap(page,'Zatvori')
+          page=snap('12-return','WATCHER')
+          tap(page,'Uvidi')
+          page=snap('13-trag','Otvori rutu   ·   GPX / TCX')
+          PY
+          adb shell dumpsys meminfo io.github.asxcro.watcher | grep -E 'TOTAL PSS|Activities'
+          zip -j Watcher-Studio-QA.zip results/*.png
+      - if: failure()
+        run: |
+          timeout 10 "$ANDROID_HOME/platform-tools/adb" logcat -d -b crash | tail -50 || true
+          tail /tmp/emu.log || true
+      - uses: actions/upload-artifact@v5
+        with:
+          name: screens
+          path: Watcher-Studio-QA.zip
+  publish:
+    needs: emulator
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: screens
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v3.0.2 Watcher-Studio-QA.zip --repo "$GITHUB_REPOSITORY"
