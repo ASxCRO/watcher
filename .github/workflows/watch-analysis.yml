@@ -1,0 +1,43 @@
+name: Watcher source analysis
+on:
+  push:
+    branches: [watcher-v3-qa]
+    paths: ['.github/workflows/watch-analysis.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 5265d579e979170184a49267d8b281d5049ae6b6
+          fetch-depth: 100
+          persist-credentials: false
+      - run: |
+          set -eu
+          mkdir results
+          git log --oneline -40 -- app/src/main/java/io/github/asxcro tools watcher-tests > results/history.txt
+          git ls-files > results/files.txt
+          git grep -inEI "TODO|FIXME|placeholder|mock|not implemented|simulate|sample data|setOnClickListener\s*\{\s*\}" -- '*.java' '*.kt' '*.py' '*.xml' > results/markers.txt || true
+          git grep -niIE "startForeground|WakeLock|onStartCommand|BluetoothGatt|CompanionDeviceService" -- app/src/main > results/bluetooth.txt || true
+          python3 - <<'PY'
+          import collections, pathlib, re
+          P=pathlib.Path
+          files=P('results/files.txt').read_text().splitlines()
+          print('INVENTORY',len(files),collections.Counter(P(p).suffix for p in files).most_common(10))
+          print('MODULES',[p for p in files if re.search(r'(^|/)build.gradle(.kts)?$',p)])
+          markers=P('results/markers.txt').read_text().splitlines()
+          print('MARKERS',len(markers),sum('/io/github/asxcro/' in l for l in markers),sum('/huawei/' in l for l in markers))
+          refs=collections.Counter()
+          for f in files:
+              if P(f).suffix in ('.java','.kt','.xml','.gradle','.kts'):
+                  refs.update(re.findall(r'(?:R\.|@)(?:drawable|mipmap)[./](\w+)',P(f).read_text(errors='replace')))
+          suspect=sorted(set(P(f).stem for f in files if re.search('/res/(drawable|mipmap)[^/]*/',f) and not refs[P(f).stem]))
+          P('results/review.txt').write_text('\n'.join(suspect))
+          print('UNREFERENCED_CANDIDATES',len(suspect))
+          PY
+      - uses: actions/upload-artifact@v5
+        with:
+          name: watcher-source-review
+          path: results/
