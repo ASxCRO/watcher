@@ -24,7 +24,6 @@ import java.io.*;
 import java.util.zip.*;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
-import nodomain.freeyourgadget.gadgetbridge.activities.ControlCenterv2;
 import nodomain.freeyourgadget.gadgetbridge.activities.install.FileInstallerActivity;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.NotificationListener;
 
@@ -49,21 +48,89 @@ public class Home extends androidx.activity.ComponentActivity {
     TextView status,model,charge;
     ScrollView scroll;
     final Handler timer=new Handler(Looper.getMainLooper());
+    TextView connectButton;
+    String expired="";
+    final androidx.activity.result.ActivityResultLauncher<String[]> nearby=registerForActivityResult(
+        new androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),result->{
+            if(LinkGuard.allowed(this))connectSelected();else info("Dopusti uređaje u blizini u postavkama Watchera.");
+        });
+    void connectSelected(){
+        GBDevice d=watch();
+        if(d==null){discover();return;}
+        if(!LinkGuard.allowed(this)){
+            nearby.launch(new String[]{"android.permission.BLUETOOTH_SCAN","android.permission.BLUETOOTH_CONNECT"});return;
+        }
+        android.bluetooth.BluetoothAdapter a=android.bluetooth.BluetoothAdapter.getDefaultAdapter();
+        if(a==null||!a.isEnabled()){startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));return;}
+        if(d.isInitialized()){devices();return;}
+        if(expired.equals(d.getAddress())&&!LinkEngine.offline(d.getState().name())){
+            new AlertDialog.Builder(this).setTitle("Veza je zastala")
+              .setMessage("Prekinuti zastali pokušaj i ponovno povezati sat?")
+              .setNegativeButton("Odustani",null).setPositiveButton("Ponovi",(dialog,id)->{
+                if(d.isBusy()||d.isInitialized())return;
+                WatcherCore.cancel(d.getAddress());
+                GBApplication.deviceService(d).disconnect();
+                timer.postDelayed(()->{
+                    GBDevice current=watch();
+                    if(!isDestroyed()&&current!=null&&current.getAddress().equals(d.getAddress())&&LinkEngine.offline(current.getState().name())){
+                        expired="";WatcherCore.drive(this,current,true);
+                    }
+                },2500);
+              }).show();return;
+        }
+        expired="";
+        LinkEngine.Step result=WatcherCore.drive(this,d,true);
+        if(result==LinkEngine.Step.AUTH)info("Potvrdi uparivanje na satu.");
+        if(result==LinkEngine.Step.BUSY)info("Pričekaj završetak prijenosa.");
+        if(result==LinkEngine.Step.BLOCKED)info("Povezivanje nije pokrenuto. Provjeri dijagnostiku.");
+        timer.removeCallbacks(tick);tick.run();
+    }
+    void discover(){
+        startActivity(new Intent(this,nodomain.freeyourgadget.gadgetbridge.activities.discovery.DiscoveryActivityV2.class));
+    }
+    void devices(){
+        java.util.ArrayList<GBDevice> list=new java.util.ArrayList<>(GBApplication.app().getDeviceManager().getDevices());
+        String[] names=new String[list.size()+1];
+        for(int i=0;i<list.size();i++)names[i]=list.get(i).getAliasOrName();
+        names[list.size()]="+   Dodaj sat";
+        new AlertDialog.Builder(this).setTitle("Moji satovi").setItems(names,(dialog,n)->{
+            if(n==list.size()){discover();return;}
+            GBDevice selected=list.get(n);
+            getSharedPreferences("studio",0).edit().putString("watch",selected.getAddress()).apply();
+            render();
+            if(!selected.isInitialized())connectSelected();
+        }).setNegativeButton("Zatvori",null).show();
+    }
     final Runnable tick=new Runnable(){
         public void run(){
-            GBDevice device=null;
-            for(GBDevice d:GBApplication.app().getDeviceManager().getDevices()){
-                if(d.isInitialized()){device=d;break;}
-            }
-            boolean online=device!=null;
-            status.setText(online?"●  Povezano":"○  Bez veze");
+            GBDevice d=watch();
+            boolean online=d!=null&&d.isInitialized();
+            String phase=d==null?"":d.getState().name();
+            LinkEngine.Step step=d==null?LinkEngine.Step.IDLE:WatcherCore.drive(Home.this,d,false);
+            if(step==LinkEngine.Step.TIMEOUT)expired=d.getAddress();
+            if(online)expired="";
+            boolean timeout=d!=null&&expired.equals(d.getAddress());
+            boolean waiting=step==LinkEngine.Step.START||step==LinkEngine.Step.WAIT;
+            String detail=switch(phase){
+                case "AUTHENTICATING" -> "Provjera autentičnosti";
+                case "AUTHENTICATION_REQUIRED" -> "Potvrdi uparivanje na satu";
+                case "CONNECTED","INITIALIZING" -> "Priprema sata";
+                case "CONNECTING" -> "Uspostava Bluetooth veze";
+                default -> waiting?"Čekam odgovor sata":"Sat je izvan veze";
+            };
+            status.setText(online?"●  Povezano":waiting&&!timeout?"◌  Spajanje":"○  Bez veze");
             status.setTextColor(online?LIME:SKY);
             if(page==0){
-                model.setText(online?device.getAliasOrName():"Moj sat");
-                int level=online?device.getBatteryLevel(0):-1;
-                charge.setText(!online?"Poveži sat za prikaz baterije":level<0||level>100?"Čekam podatke o bateriji":"Baterija sata   /   "+level+" %");
+                model.setText(d==null?"Dodaj sat":d.getAliasOrName());
+                int level=online?d.getBatteryLevel(0):-1;
+                charge.setText(online?(level<0||level>100?"Čekam podatke o bateriji":"Baterija   "+level+" %"):
+                    d==null?"Prvo uparivanje":timeout?"Veza je zastala · pokušaj ponovno":
+                    step==LinkEngine.Step.BLOCKED?"Provjeri Bluetooth i dopuštenja":detail);
+                connectButton.setText(d==null?"Dodaj sat":online?"Moji satovi":timeout?"Ponovi povezivanje":waiting?"Povezivanje…":"Poveži sat");
+                connectButton.setEnabled(!waiting||timeout);
+                connectButton.setAlpha(connectButton.isEnabled()?1f:.65f);
             }
-            timer.postDelayed(this,3000);
+            timer.postDelayed(this,waiting?1000:3000);
         }
     };
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -179,7 +246,7 @@ public class Home extends androidx.activity.ComponentActivity {
         }
     }
     void info(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
-    void open(){startActivity(new Intent(this,ControlCenterv2.class));}
+    void open(){devices();}
     void details(){startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}
     boolean preparing;
     void install(String name){
@@ -204,10 +271,11 @@ public class Home extends androidx.activity.ComponentActivity {
     }
 
     GBDevice watch(){
+        String chosen=getSharedPreferences("studio",0).getString("watch",WatcherCore.target(this));
         GBDevice saved=null;
         for(GBDevice d:GBApplication.app().getDeviceManager().getDevices()){
-            if(d.isInitialized())return d;
-            if(saved==null)saved=d;
+            if(d.getAddress().equalsIgnoreCase(chosen))return d;
+            if(saved==null||(!saved.isInitialized()&&d.isInitialized()))saved=d;
         }
         return saved;
     }
@@ -219,7 +287,7 @@ public class Home extends androidx.activity.ComponentActivity {
         GBDevice d=watch();
         if(d==null){
             text(p,"Dodaj sat za sinkronizaciju mjerenja i treninga.",16,MUTED);
-            action(p,"Poveži sat",true,this::open);
+            action(p,"Poveži sat",true,this::connectSelected);
         }else{
             DeviceCoordinator c=d.getDeviceCoordinator();
             text(p,d.getAliasOrName(),15,SKY);
@@ -341,7 +409,16 @@ public class Home extends androidx.activity.ComponentActivity {
         }
     }
     void gallery(LinearLayout p){
-        text(p,dialTitle(),26,WHITE);
+        SharedPreferences store=getSharedPreferences("studio",0);
+        String key="fav_"+arcGroup+"_"+arcItem;
+        LinearLayout heading=group(p,true);
+        flex(heading,label(dialTitle(),25,WHITE));
+        TextView star=label(store.getBoolean(key,false)?"★":"☆",30,LIME);
+        star.setContentDescription("Promijeni omiljene");star.setGravity(Gravity.CENTER);
+        heading.addView(star,dp(52),dp(52));tap(star,()->{
+            boolean value=!store.getBoolean(key,false);
+            store.edit().putBoolean(key,value).apply();star.setText(value?"★":"☆");
+        });
         p.addView(new Dial(faceIndex),-1,dp(210));
         action(p,"Prenesi na sat   ↗",true,()->install(faceName()));
         int columns=arcGroup>=12?5:3;
@@ -362,6 +439,15 @@ public class Home extends androidx.activity.ComponentActivity {
                 tap(item,()->chooseArc(arcGroup,n));
             }
         }
+        action(p,"★   Omiljeni rasporedi",false,()->{
+            java.util.ArrayList<String> names=new java.util.ArrayList<>();
+            java.util.ArrayList<int[]> ids=new java.util.ArrayList<>();
+            for(int g=0;g<SERIES.length;g++)for(int n=0;n<(g>=12?10:9);n++){
+                if(store.getBoolean("fav_"+g+"_"+n,false)){names.add(SERIES[g]+"  "+(n+1));ids.add(new int[]{g,n});}
+            }
+            if(ids.isEmpty()){info("Dodirni zvjezdicu kraj naziva brojčanika.");return;}
+            new AlertDialog.Builder(this).setTitle("Omiljeni").setItems(names.toArray(new String[0]),(dialog,i)->chooseArc(ids.get(i)[0],ids.get(i)[1])).show();
+        });
         manageFaces(p);
     }
     int rim,tint;
@@ -566,16 +652,27 @@ public class Home extends androidx.activity.ComponentActivity {
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout body=group(null,false);scroll.addView(body);gap(body,12);
         if(page==0){
-            model=text(body,"Moj sat",32,WHITE);
+            model=text(body,"Moj sat",23,WHITE);
             charge=text(body,"",14,MUTED);
-            Dial hero=new Dial(faceIndex);body.addView(hero,-1,dp(247));tap(hero,()->go(1));
-            TextView preview=text(body,"Pregled   /   "+dialTitle()+"   ›",14,SKY);
+            Dial hero=new Dial(faceIndex);body.addView(hero,-1,dp(223));tap(hero,()->go(1));
+            TextView preview=text(body,"Studio   ·   "+dialTitle()+"   ›",14,SKY);
             preview.setGravity(Gravity.CENTER);preview.setMinHeight(dp(48));tap(preview,()->go(1));
-            action(body,"Uređaji i povezivanje   ↗",true,this::open);
-            action(body,"Ponovi povezivanje",false,()->{
-                sendBroadcast(new Intent("io.github.asxcro.watcher.RECONNECT").setPackage(getPackageName()));
-                info("Zatražena je obnova veza na čekanju.");
-            });
+            action(body,"Poveži sat",true,this::connectSelected);
+            connectButton=(TextView)body.getChildAt(body.getChildCount()-1);
+            LinearLayout links=group(body,true);
+            for(String title:new String[]{"Uređaji","Dijagnostika","Brojčanici"}){
+                TextView link=label(title,14,SKY);link.setGravity(Gravity.CENTER);link.setMinHeight(dp(54));flex(links,link);
+                tap(link,()->{if(title.equals("Uređaji"))devices();else if(title.equals("Dijagnostika"))WatcherCore.history(this);else go(1);});
+            }
+            section(body,"IZ STUDIJA");
+            LinearLayout picks=group(body,true);
+            for(int g:new int[]{12,13,14}){
+                LinearLayout tile=group(null,false);flex(picks,tile);
+                ImageView img=new ImageView(this);
+                try(InputStream in=getAssets().open("Arc"+(g+1)+"1.jpg")){img.setImageBitmap(BitmapFactory.decodeStream(in));}catch(IOException ignored){}
+                tile.addView(img,-1,dp(80));text(tile,SERIES[g],13,WHITE).setGravity(Gravity.CENTER);
+                tap(tile,()->{chooseArc(g,0);go(1);});
+            }
         }else if(page==1){
             collections(body);
             if(arcGroup>=0)gallery(body);
@@ -617,7 +714,7 @@ public class Home extends androidx.activity.ComponentActivity {
             });
             boolean free=getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName());
             action(body,free?"Baterija bez ograničenja  ✓":"Dopusti rad u pozadini",!free,()->{if(free)details();else startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,Uri.parse("package:"+getPackageName())));});
-            action(body,"Postavke uređaja   ↗",false,this::open);
+            action(body,"Moji satovi",false,this::devices);
             section(body,"POZIVI I KONTAKTI");
             permission(body,"Stanje poziva","android.permission.READ_PHONE_STATE",8);
             permission(body,"Kontakti","android.permission.READ_CONTACTS",9);
@@ -637,8 +734,8 @@ public class Home extends androidx.activity.ComponentActivity {
                 if(c.getAlarmSlotCount(d)>0)action(body,"Alarmi",false,()->launch(ConfigureAlarms.class,d));
                 action(body,"Sve postavke sata",false,()->DeviceSettingsActivity.start(this,d));
             }
-            section(body,"WATCHER   /   2.0.0");
-            text(body,"Watcher 2.0.0   ·   AGPLv3   ·   Gadgetbridge",13,MUTED);
+            section(body,"WATCHER   /   2.1.0");
+            text(body,"Watcher 2.1.0   ·   AGPLv3   ·   Gadgetbridge",13,MUTED);
         }
         gap(body,24);
         LinearLayout nav=group(null,!wide);nav.setBackground(shape(CARD,24));
