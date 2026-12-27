@@ -23,7 +23,7 @@ def coords(raw):
 def ref(name):
     return name.split('_')[1].split('.')[0]
 
-def layout(config,title):
+def layout(config,title,legacy=False):
     head=b''
     for elem in config:
         tag={'background':0,'time':1,'date':2,'widget':3}[elem.get('label')]
@@ -40,8 +40,17 @@ def layout(config,title):
                 pos=coords(a['res_position'])
                 if kind==1:item+=f(2,pos)+f(5,mode)
                 if kind==2:item+=f(2,pos)+f(3,typ)+f(6,mode)
-                if kind==3:item+=f(2,ref(a['res_invalid']))+f(2,ref(a['res_default']))+f(3,pos)+f(4,1)+f(5,typ)+f(6,'')+f(13,mode)
-            part+=f(5,f(1,index)+f(2,kind)+f(kind+3,item))
+                if kind==3:
+                    item+=(f(2,ref(a['res_invalid'])) if legacy else b'')+f(2,ref(a['res_default']))+f(3,pos)+f(4,1)+f(5,typ)+f(6,'')
+                    if not legacy:item+=f(7,0)+f(8,0)
+                    item+=f(13,mode)
+            if kind==3 and not legacy:
+                # Widget containers, v2 Element.8 / Container.6 and Container.8.
+                slot={0:10,2:11,9:17}[typ]
+                layer=f(1,0)+f(2,kind)+f(6,item)
+                part+=f(8,f(1,index)+f(2,0)+f(6,layer)+f(8,slot))
+            else:
+                part+=f(5,f(1,index)+f(2,kind)+f(kind+3,item))
         head+=f(1,part)
     return head+f(2,title)+f(3,title)
 
@@ -50,7 +59,7 @@ def validate_templates():
         with ZipFile(root/(name+'.hwt')) as z,ZipFile(BytesIO(z.read('com.huawei.watchface'))) as w:
             b=w.read('watchface.bin')
             actual=b[16:16+unpack_from('<H',b,2)[0]]
-            rendered=layout(ET.fromstring(w.read('watchface/watch_face_config.xml')),name)
+            rendered=layout(ET.fromstring(w.read('watchface/watch_face_config.xml')),name,legacy=True)
             if actual!=rendered:
                 i=next((i for i,(l,r) in enumerate(zip(actual,rendered)) if l!=r),0)
                 print('OUT',name,i,actual[i:i+30].hex(),rendered[i:i+30].hex())
@@ -158,8 +167,8 @@ def make(i):
     def date(x,y,c=ink):
         pair(70,x-17,y-13,17,26,'26',c)
     def stat(key,cx,y,color=ink):
-        typ={'pulse':2,'steps':0,'kcal':1,'battery':9}[key]
-        label({'battery':'BAT %','pulse':'BPM','steps':'KORACI','kcal':'KCAL'}[key],cx,y-16,12,color)
+        typ={'pulse':2,'steps':0,'battery':9}[key]
+        label({'battery':'BAT %','pulse':'BPM','steps':'KORACI'}[key],cx,y-16,12,color)
         width=15
         pics=[glyph(str(k),width,27,color) for k in range(10)]
         names=','.join(resource(im) for im in pics)
@@ -310,7 +319,7 @@ def make(i):
             draw.line((pt(-115+j*5.5,220),pt(-115+j*5.5,199-j%4*3)),fill=gold if j>31 else ink,width=5)
         label('A P E X',233,104,17,gold)
         digital(233,211,77,124)
-        stat('pulse',155,327,gold);stat('kcal',310,327)
+        stat('pulse',155,327,gold);stat('battery',310,327)
     elif i in (20,21,22):
         import random
         rng=random.Random(i)
