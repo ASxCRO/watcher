@@ -1,6 +1,6 @@
 {
   "repo": {
-    "timestamp": 1798375938000,
+    "timestamp": 1798376979000,
     "version": 20002,
     "name": "Watcher",
     "icon": "icon.png",
@@ -16,27 +16,27 @@
       "categories": [
         "Connectivity"
       ],
-      "suggestedVersionCode": "311",
+      "suggestedVersionCode": "312",
       "description": "24 broj\u010danika za GT 3 Pro, Bluetooth, treninzi i upravljanje obavijestima. Identifikacija pozivatelja mo\u017ee tra\u017eiti pristup zapisniku poziva.\nNeslu\u017ebena izvedenica projekta Gadgetbridge.\n",
       "issueTracker": "https://github.com/ASxCRO/watcher/issues",
       "license": "AGPL-3.0-only",
       "name": "Watcher",
       "sourceCode": "https://github.com/ASxCRO/watcher",
       "summary": "Lokalno upravljanje satom Huawei Watch GT 3 Pro",
-      "added": 1798375938000,
+      "added": 1798376979000,
       "packageName": "io.github.asxcro.watcher",
-      "lastUpdated": 1798375938000
+      "lastUpdated": 1798376979000
     }
   ],
   "packages": {
     "io.github.asxcro.watcher": [
       {
-        "added": 1798375938000,
-        "apkName": "io.github.asxcro.watcher_311.apk",
+        "added": 1798376979000,
+        "apkName": "io.github.asxcro.watcher_312.apk",
         "features": [
           "android.hardware.bluetooth"
         ],
-        "hash": "b5ede4de9181f02a45ed88dd05663ad81bc403103d50678d2d92775a24251ab6",
+        "hash": "02c3a1faf8f619dc0c39eca68bc006e2c9b48fe364ef5394fc3dbe2be8c2d57d",
         "hashType": "sha256",
         "minSdkVersion": 30,
         "nativecode": [
@@ -48,7 +48,7 @@
         "packageName": "io.github.asxcro.watcher",
         "sig": "edbbb42022f9812ca732293dad994c3c",
         "signer": "de0c069506a7bfd90bd4a17426b9460ff8c0937727b686a80e736f4b5c0118a2",
-        "size": 81921225,
+        "size": 81843357,
         "targetSdkVersion": 35,
         "uses-permission": [
           [
@@ -144,8 +144,8 @@
             null
           ]
         ],
-        "versionCode": 311,
-        "versionName": "2.2.0"
+        "versionCode": 312,
+        "versionName": "3.0.0"
       }
     ]
   }
