@@ -16,7 +16,7 @@ jobs:
         run: |
           set -eu
           for i in {1..95}; do
-            if gh release download v3.0.1 --repo "$GITHUB_REPOSITORY" -p Watcher.apk -p SHA256SUMS --clobber; then break; fi
+            if gh release download v3.0.2 --repo "$GITHUB_REPOSITORY" -p Watcher.apk -p SHA256SUMS --clobber; then break; fi
             sleep 15
           done
           sha256sum -c SHA256SUMS
@@ -65,6 +65,11 @@ jobs:
           page=snap('01-Uvod','Kasnije')
           tap(page,'Kasnije')
           page=snap('02-Sat','WATCHER')
+          bounds=next(bounds for key,bounds in page.items() if key.startswith("Simulacija Titanium"))
+          x,y,r,b=map(int,re.findall(r'\d+',bounds))
+          adb('shell','input','swipe',str((x+r)//2),str((y+b)//2),str(r-10),str((y+b)//2+40),'410')
+          page=snap('02b-Rotacija','WATCHER')
+          assert open('results/02-Sat.png','rb').read()!=open('results/02b-Rotacija.png','rb').read()
           for tab,name,expected in [('Brojčanici','03-Studio','Titanium Minimal'),('Automatizacije','04-Pravila','KADA STIGNE OBAVIJEST'),('Uvidi','05-Uvidi','Dnevnik veze'),('Postavke','06-Sustav','Sustav'),('Obavijesti i privatnost','07-Poruke','Obavijesti')]:
               tap(page,tab)
               page=snap(name,expected)
@@ -72,7 +77,7 @@ jobs:
           adb shell dumpsys meminfo io.github.asxcro.watcher | grep -E 'TOTAL PSS|Activities'
           zip -j Watcher-Android16.zip results/*.png
           adb uninstall io.github.asxcro.watcher
-          gh release download v2.2.0 --repo "$GITHUB_REPOSITORY" -p Watcher.apk -D old
+          gh release download v3.0.1 --repo "$GITHUB_REPOSITORY" -p Watcher.apk -D old
           adb install old/Watcher.apk
           adb shell am start -W -n io.github.asxcro.watcher/.Home
           sleep 3
@@ -102,4 +107,4 @@ jobs:
           name: screens
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload v3.0.1 Watcher-Android16.zip --repo "$GITHUB_REPOSITORY"
+        run: gh release upload v3.0.2 Watcher-Android16.zip --repo "$GITHUB_REPOSITORY"
