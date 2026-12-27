@@ -85,19 +85,25 @@ jobs:
           tools="$ANDROID_HOME/build-tools/37.0.0"
           keytool -genkeypair -keystore "$RUNNER_TEMP/smoke.p12" -storepass android -alias test -keyalg RSA -validity 2 -dname "CN=Emulator"
           "$tools/apksigner" sign --ks "$RUNNER_TEMP/smoke.p12" --ks-pass pass:android --out smoke.apk unsigned.apk
-          adb install smoke.apk
+          adb install --no-incremental smoke.apk
           trap 'timeout 10 adb logcat -d -b crash | tail -50 || true' EXIT
           adb shell am start -W -n io.github.asxcro.watcher/.Home
           sleep 5
           adb shell uiautomator dump /sdcard/first.xml
-          adb exec-out cat /sdcard/first.xml | grep -Eq 'Kasnije|WATCHER'
+          adb exec-out cat /sdcard/first.xml > first.xml
+          grep -oE 'text="[^"]*"' first.xml | head -40 || true
+          grep -Fq 'package="io.github.asxcro.watcher"' first.xml
+          grep -Eiq 'Kasnije|WATCHER' first.xml
           adb shell input keyevent 4
           sleep 2
           adb shell am force-stop io.github.asxcro.watcher
           adb shell am start -W -n io.github.asxcro.watcher/.Home
           sleep 5
           adb shell uiautomator dump /sdcard/again.xml
-          adb exec-out cat /sdcard/again.xml | grep -Fq 'WATCHER'
+          adb exec-out cat /sdcard/again.xml > again.xml
+          grep -oE 'text="[^"]*"' again.xml | head -40 || true
+          grep -Fq 'package="io.github.asxcro.watcher"' again.xml
+          grep -Fq 'WATCHER' again.xml
           adb shell pidof io.github.asxcro.watcher
           if adb logcat -d -b crash | grep -q 'Process: io.github.asxcro.watcher'; then exit 1; fi
           echo "Verified first and repeat launch on Android 16"
