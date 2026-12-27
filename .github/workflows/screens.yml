@@ -24,11 +24,15 @@ jobs:
         run: |
           set -eu
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           sudo chmod 666 /dev/kvm
           sdkmanager "platform-tools" "emulator" "system-images;android-36;google_apis;x86_64" >/dev/null
           echo no | avdmanager create avd -n watchertest -k "system-images;android-36;google_apis;x86_64" -d pixel_6 --force
-          emulator -avd watchertest -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/emu.log 2>&1 &
-          timeout 240 adb wait-for-device || { tail /tmp/emu.log; exit 1; }
+          emulator -list-avds
+          emulator -avd watchertest -no-window -no-audio -no-snapshot -gpu swiftshader -no-boot-anim > /tmp/emu.log 2>&1 &
+          timeout 90 adb wait-for-device || { tail /tmp/emu.log; exit 1; }
           for i in {1..90};do if adb shell getprop sys.boot_completed | grep -q 1; then break;fi;sleep 3;done
           adb shell input keyevent 82
           adb shell settings put secure immersive_mode_confirmations confirmed
@@ -66,7 +70,7 @@ jobs:
           zip -j Watcher-Android16.zip results/*.png
       - if: failure()
         run: |
-          adb logcat -d -b crash | tail -50 || true
+          timeout 10 "$ANDROID_HOME/platform-tools/adb" logcat -d -b crash | tail -50 || true
           tail /tmp/emu.log || true
       - uses: actions/upload-artifact@v5
         with:
