@@ -14,7 +14,7 @@
       }
     },
     "address": "https://raw.githubusercontent.com/ASxCRO/watcher/fdroid/repo",
-    "timestamp": 1798356922000,
+    "timestamp": 1798372923000,
     "categories": {
       "Connectivity": {
         "name": {
@@ -26,12 +26,12 @@
   "packages": {
     "io.github.asxcro.watcher": {
       "metadata": {
-        "added": 1798356922000,
+        "added": 1798372923000,
         "categories": [
           "Connectivity"
         ],
         "issueTracker": "https://github.com/ASxCRO/watcher/issues",
-        "lastUpdated": 1798356922000,
+        "lastUpdated": 1798372923000,
         "license": "AGPL-3.0-only",
         "sourceCode": "https://github.com/ASxCRO/watcher",
         "name": {
@@ -46,11 +46,11 @@
         "preferredSigner": "de0c069506a7bfd90bd4a17426b9460ff8c0937727b686a80e736f4b5c0118a2"
       },
       "versions": {
-        "9e60bd08c3fccf06a9e690e5db38026bf668906955d5f1fd18e0d794d6e16747": {
-          "added": 1798356922000,
+        "1cc2e6b927093c3c883764eb29b281be94fb505934f3f8fa01d1062013d05fa4": {
+          "added": 1798372923000,
           "file": {
-            "name": "/io.github.asxcro.watcher_308.apk",
-            "sha256": "9e60bd08c3fccf06a9e690e5db38026bf668906955d5f1fd18e0d794d6e16747",
+            "name": "/io.github.asxcro.watcher_309.apk",
+            "sha256": "1cc2e6b927093c3c883764eb29b281be94fb505934f3f8fa01d1062013d05fa4",
             "size": 101455598
           },
           "manifest": {
@@ -60,8 +60,8 @@
               "x86",
               "x86_64"
             ],
-            "versionName": "1.0.8",
-            "versionCode": 308,
+            "versionName": "2.0.0",
+            "versionCode": 309,
             "features": [
               {
                 "name": "android.hardware.bluetooth"
@@ -130,6 +130,9 @@
               },
               {
                 "name": "android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND"
+              },
+              {
+                "name": "android.permission.REQUEST_COMPANION_START_FOREGROUND_SERVICES_FROM_BACKGROUND"
               },
               {
                 "name": "android.permission.REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE"

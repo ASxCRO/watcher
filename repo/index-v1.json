@@ -1,6 +1,6 @@
 {
   "repo": {
-    "timestamp": 1798356922000,
+    "timestamp": 1798372923000,
     "version": 20002,
     "name": "Watcher",
     "icon": "icon.png",
@@ -16,27 +16,27 @@
       "categories": [
         "Connectivity"
       ],
-      "suggestedVersionCode": "308",
+      "suggestedVersionCode": "309",
       "description": "462 broj\u010danika, uklju\u010duju\u0107i Business, Minimal i Classic, Bluetooth, treninzi i upravljanje obavijestima. Identifikacija pozivatelja mo\u017ee tra\u017eiti pristup zapisniku poziva.\nNeslu\u017ebena izvedenica projekta Gadgetbridge.\n",
       "issueTracker": "https://github.com/ASxCRO/watcher/issues",
       "license": "AGPL-3.0-only",
       "name": "Watcher",
       "sourceCode": "https://github.com/ASxCRO/watcher",
       "summary": "Lokalno upravljanje satom Huawei Watch GT 3 Pro",
-      "added": 1798356922000,
+      "added": 1798372923000,
       "packageName": "io.github.asxcro.watcher",
-      "lastUpdated": 1798356922000
+      "lastUpdated": 1798372923000
     }
   ],
   "packages": {
     "io.github.asxcro.watcher": [
       {
-        "added": 1798356922000,
-        "apkName": "io.github.asxcro.watcher_308.apk",
+        "added": 1798372923000,
+        "apkName": "io.github.asxcro.watcher_309.apk",
         "features": [
           "android.hardware.bluetooth"
         ],
-        "hash": "9e60bd08c3fccf06a9e690e5db38026bf668906955d5f1fd18e0d794d6e16747",
+        "hash": "1cc2e6b927093c3c883764eb29b281be94fb505934f3f8fa01d1062013d05fa4",
         "hashType": "sha256",
         "minSdkVersion": 30,
         "nativecode": [
@@ -120,6 +120,10 @@
             null
           ],
           [
+            "android.permission.REQUEST_COMPANION_START_FOREGROUND_SERVICES_FROM_BACKGROUND",
+            null
+          ],
+          [
             "android.permission.REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE",
             null
           ],
@@ -140,8 +144,8 @@
             null
           ]
         ],
-        "versionCode": 308,
-        "versionName": "1.0.8"
+        "versionCode": 309,
+        "versionName": "2.0.0"
       }
     ]
   }
