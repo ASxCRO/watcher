@@ -263,7 +263,7 @@ public class Home extends androidx.activity.ComponentActivity {
         INK=bases[v];LIME=accents[v];
         if(v==6&&Build.VERSION.SDK_INT>=31){INK=getColor(android.R.color.system_neutral1_900);LIME=getColor(android.R.color.system_accent1_200);}
         if(v==2){WHITE=0xff121923;CARD=0xffd0dbe6;MUTED=0xff455365;SKY=0xff265a7a;}
-        if(getWindow().getInsetsController()!=null)getWindow().getInsetsController().setSystemBarsAppearance(v==2?24:0,24);
+
     }
     void chooseTheme(){
         SharedPreferences p=getSharedPreferences("style",0);
@@ -812,8 +812,8 @@ public class Home extends androidx.activity.ComponentActivity {
                 if(c.getAlarmSlotCount(d)>0)action(body,"Alarmi",false,()->launch(ConfigureAlarms.class,d));
                 action(body,"Sve postavke sata",false,()->DeviceSettingsActivity.start(this,d));
             }
-            section(body,"WATCHER   /   3.0.0");
-            text(body,"Watcher 3.0.0   ·   AGPLv3   ·   Gadgetbridge",13,MUTED);
+            section(body,"WATCHER   /   3.0.1");
+            text(body,"Watcher 3.0.1   ·   AGPLv3   ·   Gadgetbridge",13,MUTED);
         }
         text(body,"Your watch. Your rules.",13,MUTED).setGravity(Gravity.CENTER);gap(body,24);
         LinearLayout nav=group(null,!wide);nav.setBackground(shape(CARD,24));
@@ -834,7 +834,15 @@ public class Home extends androidx.activity.ComponentActivity {
             if(wide)nav.addView(cell,new LinearLayout.LayoutParams(-1,0,1));else nav.addView(cell,new LinearLayout.LayoutParams(0,dp(64),1));
             tap(cell,()->go(target));
         }
-        setContentView(shell);restoreOffset();
+        setContentView(shell);
+        shell.post(()->{
+            if(!shell.isAttachedToWindow()||isDestroyed())return;
+            WindowInsetsController bars=shell.getWindowInsetsController();
+            if(bars==null)return;
+            int mask=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            bars.setSystemBarsAppearance(getSharedPreferences("style",0).getInt("theme",0)==2?mask:0,mask);
+        });
+        restoreOffset();
         if(transition && android.animation.ValueAnimator.areAnimatorsEnabled()){
             body.setAlpha(.45f);body.setTranslationY(dp(8));body.animate().translationY(0).alpha(1).setDuration(185).start();
         }
