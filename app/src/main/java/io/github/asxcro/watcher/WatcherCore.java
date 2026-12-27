@@ -23,8 +23,10 @@ public final class WatcherCore {
         p.edit().putString("events",String.join("\n",Arrays.copyOf(rows,Math.min(rows.length,60)))).apply();
     }
     public static void state(Context c, GBDevice d){
+        if(!LinkEngine.offline(d.getState().name()))engine.check(d.getAddress(),d.getState().name(),d.isBusy(),LinkGuard.allowed(c),false,android.os.SystemClock.elapsedRealtime());
         if(!target(c).isEmpty()&&!target(c).equalsIgnoreCase(d.getAddress()))return;
         SharedPreferences p=prefs(c);
+        Health.record(c,d);
         String key=d.getState().name();
         if(key.equals(p.getString("last","")))return;
         var edit=p.edit().putString("last",key);
@@ -150,7 +152,14 @@ public final class WatcherCore {
     }
     private static final LinkEngine engine=new LinkEngine();
     public static void cancel(String id){engine.cancel(id);}
-    static LinkEngine.Step drive(Context c,GBDevice d,boolean manual){
+    static LinkEngine.Step snapshot(Context c,GBDevice d){
+        return engine.view(d.getAddress(),d.getState().name(),d.isBusy(),LinkGuard.allowed(c)&&bluetooth(),android.os.SystemClock.elapsedRealtime());
+    }
+    static boolean bluetooth(){
+        try{android.bluetooth.BluetoothAdapter a=android.bluetooth.BluetoothAdapter.getDefaultAdapter();return a!=null&&a.isEnabled();}
+        catch(SecurityException e){return false;}
+    }
+    public static synchronized LinkEngine.Step drive(Context c,GBDevice d,boolean manual){
         String id=d.getAddress();
         try{
             android.bluetooth.BluetoothAdapter adapter=android.bluetooth.BluetoothAdapter.getDefaultAdapter();
@@ -158,7 +167,7 @@ public final class WatcherCore {
             LinkEngine.Step step=engine.check(id,d.getState().name(),d.isBusy(),allowed,manual,android.os.SystemClock.elapsedRealtime());
             if(step==LinkEngine.Step.START){
                 log(c,manual?"Izravno povezivanje":"Ponovni pokušaj");
-                GBApplication.deviceService(d).connect();
+                WatchPort.INSTANCE.connect(d);
             }else if(step==LinkEngine.Step.TIMEOUT)log(c,"Veza nije uspostavljena u 90 s");
             return step;
         }catch(RuntimeException e){
