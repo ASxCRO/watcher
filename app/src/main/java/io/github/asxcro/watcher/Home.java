@@ -28,7 +28,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.install.FileInstallerActi
 import nodomain.freeyourgadget.gadgetbridge.externalevents.NotificationListener;
 
 public class Home extends androidx.activity.ComponentActivity {
-    final int[] offsets=new int[5];
+    final int[] offsets=new int[6];
     boolean transition;
     final androidx.activity.OnBackPressedCallback back=new androidx.activity.OnBackPressedCallback(false){
         @Override public void handleOnBackPressed(){ go(0); }
@@ -38,10 +38,10 @@ public class Home extends androidx.activity.ComponentActivity {
         ScrollView current=scroll;int position=offsets[page];
         current.post(()->current.scrollTo(0,position));
     }
-    static final int INK=0xff0a0c11, CARD=0xff191c24, LIME=0xffd0fc55, SKY=0xffb5adff,
-            WHITE=0xfff5f6fb, MUTED=0xffafb4c3;
-    static final String[] FACES={"Porto","Alba","Vienna","Onyx","Linden","Siena","Pilot","Reef","Rally","Field","Mariner","Velo","Quartz","Neon","Flip","Tube","Grid","Terminal","Cabin","Apex","Orbit","Dusk","Polar","Metro"};
-    static final String[] TABS={"Sat","Studio","Poruke","Sustav","Podaci"};
+    int INK=0xff050607,CARD=0xff191c20,LIME=0xffc6f432,SKY=0xffa8adb4,WHITE=0xfff5f7fa,MUTED=0xff9299a3;
+    static final String[] FACES={"W301","W302","W303","W304","W305","W306","W307","W308","W309","W310","W311","W312","W313","W314","W315","W316","W317","W318","W319","W320","W321","W322","W323","W324"};
+    static final String[] TITLES={"Titanium Minimal","Silver Horizon","Carbon Precision","Midnight Steel","Apex Runner","Endurance","Velocity","Summit","Grid","Pulse","Mono","Terminal","Black Ops","Ranger","Expedition","Night Vision","Heritage","Executive","Metropolitan","Chronograph","Orbit","Eclipse","Liquid Time","Solar"};
+    static final String[] TABS={"Sat","Brojčanici","Poruke","Sustav","Uvidi","Automatizacije"};
     int page;
     TextView status,model,charge;
     ScrollView scroll;
@@ -67,7 +67,7 @@ public class Home extends androidx.activity.ComponentActivity {
               .setNegativeButton("Odustani",null).setPositiveButton("Ponovi",(dialog,id)->{
                 if(d.isBusy()||d.isInitialized())return;
                 WatcherCore.cancel(d.getAddress());
-                GBApplication.deviceService(d).disconnect();
+                WatchPort.INSTANCE.disconnect(d);
                 timer.postDelayed(()->{
                     GBDevice current=watch();
                     if(!isDestroyed()&&current!=null&&current.getAddress().equals(d.getAddress())&&LinkEngine.offline(current.getState().name())){
@@ -102,9 +102,9 @@ public class Home extends androidx.activity.ComponentActivity {
     final Runnable tick=new Runnable(){
         public void run(){
             GBDevice d=watch();
-            boolean online=d!=null&&d.isInitialized();
+            boolean online=d!=null&&d.isInitialized();onlineDial=online;levelDial=online?d.getBatteryLevel(0):-1;if(levelDial>100)levelDial=-1;
             String phase=d==null?"":d.getState().name();
-            LinkEngine.Step step=d==null?LinkEngine.Step.IDLE:WatcherCore.drive(Home.this,d,false);
+            LinkEngine.Step step=d==null?LinkEngine.Step.IDLE:WatcherCore.snapshot(Home.this,d);
             if(step==LinkEngine.Step.TIMEOUT)expired=d.getAddress();
             if(online)expired="";
             boolean timeout=d!=null&&expired.equals(d.getAddress());
@@ -117,13 +117,13 @@ public class Home extends androidx.activity.ComponentActivity {
                 default -> waiting?"Čekam odgovor sata":"Sat je izvan veze";
             };
             status.setText(online?"●  Povezano":waiting&&!timeout?"◌  Spajanje":"○  Bez veze");
-            status.setTextColor(online?LIME:SKY);
+            status.setTextColor(online?0xff47e6a1:SKY);
             if(page==0){
                 model.setText(d==null?"Dodaj sat":d.getAliasOrName());
                 int level=online?d.getBatteryLevel(0):-1;
                 charge.setText(online?(level<0||level>100?"Čekam podatke o bateriji":"Baterija   "+level+" %"):
                     d==null?"Prvo uparivanje":timeout?"Veza je zastala · pokušaj ponovno":
-                    step==LinkEngine.Step.BLOCKED?"Provjeri Bluetooth i dopuštenja":detail);
+                    step==LinkEngine.Step.BLOCKED?(!LinkGuard.allowed(Home.this)?"Odobri uređaje u blizini":"Provjeri Bluetooth"):detail);
                 connectButton.setText(d==null?"Dodaj sat":online?"Moji satovi":timeout?"Ponovi povezivanje":waiting?"Povezivanje…":"Poveži sat");
                 connectButton.setEnabled(!waiting||timeout);
                 connectButton.setAlpha(connectButton.isEnabled()?1f:.65f);
@@ -137,7 +137,7 @@ public class Home extends androidx.activity.ComponentActivity {
     }
     void tap(View view,Runnable task){
         view.setForeground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x33aaaaaa),null,shape(WHITE,20)));
-        view.setOnClickListener(v->{try{task.run();}catch(RuntimeException e){info("Radnja nije dostupna. Provjeri dopuštenja.");}});
+        view.setOnClickListener(v->{try{v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);task.run();}catch(RuntimeException e){info("Radnja nije dostupna. Provjeri dopuštenja.");}});
     }
     LinearLayout group(LinearLayout parent,boolean row){
         LinearLayout l=new LinearLayout(this);l.setOrientation(row?0:1);
@@ -172,51 +172,198 @@ public class Home extends androidx.activity.ComponentActivity {
     }
     class Dial extends View {
         final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
-        Bitmap image;
-        boolean loading;
+        Simulator sim;
+        float zoom=1f,down;
+        boolean scaling,failed;
+        final boolean ambient=page==1&&aod;
+        final String selected=faceName();
+        final ScaleGestureDetector pinch=new ScaleGestureDetector(Home.this,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
+            @Override public boolean onScale(ScaleGestureDetector d){
+                scaling=true;zoom=Math.max(1f,Math.min(2.6f,zoom*d.getScaleFactor()));invalidate();return true;
+            }
+        });
         Dial(){
-            super(Home.this);setContentDescription("Pregled: "+dialTitle());
-            loading=true;
-            String selected=faceName();
+            super(Home.this);setContentDescription("Simulacija "+dialTitle());
+            setOnLongClickListener(v->{editSimulation();return true;});
             worker.execute(()->{
-                Bitmap result=null;
-                try(ZipInputStream zip=new ZipInputStream(getAssets().open(selected+".hwt"))){
-                    for(ZipEntry e;(e=zip.getNextEntry())!=null;)if(e.getName().equals("preview/cover.jpg")){
-                        result=BitmapFactory.decodeStream(zip);break;
-                    }
-                }catch(IOException ignored){}
-                final Bitmap preview=result;
-                runOnUiThread(()->{if(!isDestroyed()){loading=false;image=preview;invalidate();}});
+                try{
+                    Simulator ready=Simulator.load(getAssets(),selected,ambient);
+                    post(()->{if(!isDestroyed()){sim=ready;invalidate();}});
+                }catch(Exception e){post(()->{failed=true;invalidate();});}
             });
+        }
+        @Override public boolean onTouchEvent(MotionEvent e){
+            pinch.onTouchEvent(e);
+            int action=e.getActionMasked();
+            if(action==MotionEvent.ACTION_DOWN){scaling=false;down=e.getX();}
+            float dx=e.getX()-down;
+            if(action==MotionEvent.ACTION_MOVE&&Math.abs(dx)>dp(12)){
+                cancelLongPress();setRotationY(Math.max(-12,Math.min(12,dx/10)));
+            }
+            if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
+                animate().rotationY(0).setDuration(220).start();
+                if(action==MotionEvent.ACTION_UP){
+                    if(scaling)return true;
+                    if(Math.abs(dx)>dp(50)){nextFavorite(dx<0?1:-1);return true;}
+                    if(down>getWidth()*.82f){go(3);return true;}
+                }
+            }
+            super.onTouchEvent(e);return true;
         }
         void disc(Canvas c,int r,int color){paint.setColor(color);c.drawCircle(0,0,r,paint);}
         protected void onDraw(Canvas c){
-            float scale=Math.min(getWidth()/320f,getHeight()/266f);
+            float scale=Math.min(getWidth()/300f,getHeight()/306f)*zoom;
             c.translate(getWidth()/2f,getHeight()/2f);c.scale(scale,scale);
-            paint.setShader(new RadialGradient(0,0,158,new int[]{0xff514987,0xff292745,INK},null,Shader.TileMode.CLAMP));
-            c.drawCircle(0,0,158,paint);paint.setShader(null);
-            for(int i=0;i<120;i++){
-                paint.setColor(i%10==0?LIME:0xff63637a);
-                c.drawCircle(0,-128,i%10==0?1.8f:.8f,paint);c.rotate(3);
-            }
-            paint.setColor(0xff818491);
-            c.drawRoundRect(103,-52,116,-32,4,4,paint);
-            c.drawRoundRect(103,32,113,51,3,3,paint);
-            paint.setShader(new SweepGradient(0,0,new int[]{0xff515560,0xffe6e8ed,0xff676b74,0xff252630,0xffbfc2c9,0xfff6f7fb,0xff515560},null));
+            paint.setShader(new LinearGradient(-62,0,62,0,new int[]{0xff474b50,0xffa8adb4,0xff61666e,0xff34383e},null,Shader.TileMode.CLAMP));
+            for(int y=-170;y<162;y+=17)c.drawRoundRect(-63,y,63,y+16,3,3,paint);
+            c.drawRoundRect(105,-58,121,-32,4,4,paint);c.drawRoundRect(105,33,116,54,4,4,paint);
+            paint.setShader(null);paint.setColor(0xff45494c);
+            for(int y=-54;y<-33;y+=3)c.drawLine(113,y,120,y,paint);
+            paint.setShader(new SweepGradient(0,0,new int[]{0xff555960,0xffe6e8ed,0xff676b74,0xff252630,0xffbfc2c9,0xfff6f7fb,0xff555960},null));
             c.drawCircle(0,0,114,paint);paint.setShader(null);
             disc(c,108,0xff15161a);
-            for(int i=0;i<60;i++){
-                paint.setColor(i%5==0?WHITE:0xff70707c);
-                c.drawLine(0,-106,0,i%5==0?-100:-104,paint);c.rotate(6);
-            }
-            disc(c,98,Color.BLACK);
-            if(image!=null){
-                c.save();Path circle=new Path();circle.addCircle(0,0,97,Path.Direction.CW);c.clipPath(circle);
-                c.drawBitmap(image,null,new RectF(-97,-97,97,97),paint);c.restore();
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(2);
+            paint.setColor(onlineDial?0xff47e6a1:0xffffb547);
+            c.drawArc(-104,-104,104,104,-90,levelDial>=0?levelDial*3.6f:12,false,paint);
+            paint.setStyle(Paint.Style.FILL);disc(c,101,Color.BLACK);
+            if(sim!=null){
+                c.save();Path circle=new Path();circle.addCircle(0,0,100,Path.Direction.CW);c.clipPath(circle);
+                c.translate(-100,-100);c.scale(200f/466,200f/466);
+                sim.draw(c,levelDial,getSharedPreferences("simulation",0).getBoolean(selected,true));c.restore();
+                postInvalidateDelayed(1000);
             }else{
-                paint.setColor(WHITE);paint.setTextSize(15);paint.setTextAlign(Paint.Align.CENTER);c.drawText(loading?"…":"Bez pregleda",0,4,paint);
+                paint.setColor(Color.WHITE);paint.setTextSize(15);paint.setTextAlign(Paint.Align.CENTER);c.drawText(failed?"Bez pregleda":"…",0,4,paint);
             }
         }
+    }
+    boolean onlineDial;int levelDial=-1;
+    void editSimulation(){
+        SharedPreferences p=getSharedPreferences("simulation",0);
+        String id=faceName();
+        new AlertDialog.Builder(this).setTitle("Simulacija na telefonu")
+            .setMessage("Prikaz sekundi vrijedi samo za brojčanike sa sekundama. HWT ostaje nepromijenjen.")
+            .setPositiveButton(p.getBoolean(id,true)?"Sakrij sekunde":"Prikaži sekunde",(d,i)->{p.edit().putBoolean(id,!p.getBoolean(id,true)).apply();render();})
+            .setNegativeButton("Zatvori",null).show();
+    }
+    void nextFavorite(int dir){
+        SharedPreferences p=getSharedPreferences("studio",0);
+        for(int j=1;j<=24;j++){
+            int n=Math.floorMod(arcGroup*4+arcItem+j*dir,24);
+            if(p.getBoolean("v3fav_"+n/4+"_"+n%4,false)){chooseArc(n/4,n%4);return;}
+        }
+        info("Označi omiljene brojčanike zvjezdicom.");
+    }
+    boolean aod;
+    int period=1;
+    final String[] themes={"Titanium","Midnight","Arctic","Forest","Carbon","Pure AMOLED","Dynamic Material You"};
+    void theme(){
+        int v=getSharedPreferences("style",0).getInt("theme",0);
+        int[] bases={0xff050607,0xff081023,0xffe6eef7,0xff071611,0xff151515,0xff000000,0xff050607};
+        int[] accents={0xffc6f432,0xff91bcff,0xff185484,0xff79ecac,0xffffae63,0xfff5f7fa,0xffc6f432};
+        INK=bases[v];LIME=accents[v];
+        if(v==6&&Build.VERSION.SDK_INT>=31){INK=getColor(android.R.color.system_neutral1_900);LIME=getColor(android.R.color.system_accent1_200);}
+        if(v==2){WHITE=0xff121923;CARD=0xffd0dbe6;MUTED=0xff455365;SKY=0xff265a7a;}
+        if(getWindow().getInsetsController()!=null)getWindow().getInsetsController().setSystemBarsAppearance(v==2?24:0,24);
+    }
+    void chooseTheme(){
+        SharedPreferences p=getSharedPreferences("style",0);
+        new AlertDialog.Builder(this).setTitle("Izgled").setSingleChoiceItems(themes,p.getInt("theme",0),(d,n)->{
+            p.edit().putInt("theme",n).apply();d.dismiss();recreate();
+        }).show();
+    }
+    void setupGuide(){
+        new AlertDialog.Builder(this).setTitle("Dobro došli u Watcher")
+            .setMessage("Your watch. Your rules.\n\n1   Odaberi sat i dopusti Bluetooth.\n2   Uključi praćenje i provjeri bateriju.\n3   Odaberi aplikacije za obavijesti.\n4   Odaberi brojčanik.\n\nZaštita kodova i financijskih podataka uključena je prema zadanim postavkama.")
+            .setPositiveButton("Odaberi sat",(d,n)->devices()).setNegativeButton("Kasnije",null).show();
+    }
+    void ready(LinearLayout body){
+        boolean access=getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(new ComponentName(this,NotificationListener.class));
+        boolean battery=getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName());
+        GBDevice d=watch();
+        action(body,"Vodič za postavljanje",false,this::setupGuide);
+        section(body,"SPREMNOST");
+        text(body,(LinkGuard.allowed(this)&&WatcherCore.bluetooth()?"✓ Bluetooth":"– Bluetooth")+"     "+(d!=null&&d.isInitialized()?"✓ Sat":"– Sat")+"\n"+(access?"✓ Obavijesti":"– Obavijesti")+"     "+(battery?"✓ Pozadina":"– Pozadina"),15,WHITE);
+        if(!battery&&Build.MANUFACTURER.equalsIgnoreCase("motorola"))
+            text(body,"Motorola · U postavkama baterije za Watcher dopusti rad u pozadini bez ograničenja.",14,MUTED);
+        action(body,"Obavijesti i privatnost",false,()->go(2));
+        action(body,"Izgled",false,this::chooseTheme);
+        if(d==null||!d.isInitialized())return;
+        if(WatchPort.INSTANCE.liftSupport(d)==WatchPort.DeviceCapabilities.Supported)
+            action(body,"Paljenje podizanjem zapešća",false,()->new AlertDialog.Builder(this)
+                .setTitle("Podizanje zapešća").setItems(new String[]{"Uključi","Isključi"},(dialog,n)->{
+                    try{WatchPort.INSTANCE.lift(d,n==0);info("Zahtjev poslan. Provjeri zaslon sata.");}
+                    catch(RuntimeException e){info("Sat nije dostupan.");}
+                }).show());
+        if(d.getDeviceCoordinator().supportsFindDevice(d))
+            action(body,"Pronađi sat",false,()->{
+                WatchPort.INSTANCE.find(d,true);
+                new AlertDialog.Builder(this).setTitle("Traženje sata").setPositiveButton("Zaustavi",null)
+                  .setOnDismissListener(dialog->{try{WatchPort.INSTANCE.find(d,false);}catch(RuntimeException ignored){}}).show();
+            });
+    }
+    void sourceOptions(String pkg){
+        SharedPreferences p=Privacy.prefs(this);
+        String[] keys={"shield:","vip:","app:","rate:"};
+        boolean[] flags={p.getBoolean(keys[0]+pkg,true),p.getBoolean(keys[1]+pkg,false),p.getBoolean(keys[2]+pkg,false),p.getInt(keys[3]+pkg,0)>0};
+        EditText exclude=new EditText(this);exclude.setHint("Blokiraj ako sadrži…");exclude.setSingleLine();exclude.setText(p.getString("exclude:"+pkg,""));
+        new AlertDialog.Builder(this).setTitle("Pravila aplikacije").setView(exclude)
+          .setMultiChoiceItems(new String[]{"Zaštiti financije i kodove","Prioritetna aplikacija","Samo naziv aplikacije","Najviše jednom u minuti"},flags,(d,n,v)->flags[n]=v)
+          .setPositiveButton("Spremi",(d,n)->{
+              var edit=p.edit();
+              for(int i=0;i<3;i++)edit.putBoolean(keys[i]+pkg,flags[i]);
+              edit.putInt("rate:"+pkg,flags[3]?60:0).putString("exclude:"+pkg,exclude.getText().toString()).apply();
+          }).setNegativeButton("Odustani",null).show();
+    }
+    String timeLabel(int t){return String.format(java.util.Locale.ROOT,"%02d:%02d",t/60,t%60);}
+    void rules(LinearLayout p){
+        text(p,"Automatizacije",29,WHITE);
+        action(p,"Obavijesti po aplikaciji",false,()->go(2));
+        section(p,"KADA STIGNE OBAVIJEST");
+        SharedPreferences prefs=Privacy.prefs(this);
+        String[] titles={"Posao · pon–pet","Noć","Zaključan telefon","Trening"};
+        String[] actions={"Sakrij sadržaj","Samo prioritetne","Utišaj sve"};
+        for(int n=0;n<4;n++){
+            int i=n;
+            boolean enabled=prefs.getBoolean("rule"+i,false);
+            int from=prefs.getInt("from"+i,new int[]{480,1380,0,0}[i]),to=prefs.getInt("to"+i,new int[]{960,420,0,0}[i]);
+            int effect=prefs.getInt("effect"+i,i==2?1:2);
+            action(p,(enabled?"✓   ":"")+titles[i],enabled,()->{
+                LinearLayout form=group(null,false);form.setPadding(dp(20),dp(12),dp(20),dp(12));
+                CheckBox check=new CheckBox(this);check.setText("Aktivno");check.setChecked(enabled);form.addView(check);
+                int[] values={from,to};
+                for(int j=0;j<2;j++){
+                    int slot=j;String title=j==0?"Od   ":"Do   ";
+                    Button b=new Button(this);b.setText(title+timeLabel(values[j]));form.addView(b,-1,-2);
+                    b.setOnClickListener(v->new TimePickerDialog(this,(view,h,m)->{
+                        values[slot]=h*60+m;b.setText(title+timeLabel(values[slot]));
+                    },values[slot]/60,values[slot]%60,true).show());
+                }
+                Spinner choice=new Spinner(this);choice.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,actions));choice.setSelection(effect-1);form.addView(choice,-1,dp(54));
+                new AlertDialog.Builder(this).setTitle(titles[i]).setView(form).setPositiveButton("Spremi",(d,k)->{
+                    prefs.edit().putBoolean("rule"+i,check.isChecked()).putInt("from"+i,values[0]).putInt("to"+i,values[1]).putInt("effect"+i,choice.getSelectedItemPosition()+1).apply();
+                    render();
+                }).setNeutralButton("Provjeri vrijeme",(d,k)->{
+                    java.util.Calendar now=java.util.Calendar.getInstance();
+                    info(Rules.window(values[0],values[1],now.get(11)*60+now.get(12))?"Unutar razdoblja":"Izvan razdoblja");
+                }).show();
+            });
+            text(p,(from==to?"Cijeli dan":timeLabel(from)+" – "+timeLabel(to))+"    ·    "+actions[effect-1],14,MUTED);
+        }
+        text(p,"Kod preklapanja prednost ima utišavanje, zatim prioritetne aplikacije, pa skrivanje sadržaja.",14,MUTED);
+    }
+    void insights(LinearLayout p){
+        text(p,"Uvidi",30,WHITE);
+        LinearLayout row=group(p,true);
+        for(int n:new int[]{1,7,30,90}){
+            TextView t=label(n==1?"24 h":n+" d",15,period==n?INK:WHITE);t.setGravity(Gravity.CENTER);t.setMinHeight(dp(48));t.setBackground(shape(period==n?LIME:CARD,20));flex(row,t);tap(t,()->{period=n;render();});
+        }
+        section(p,"VEZA   /   MJERENI INTERVALI");
+        TextView stats=text(p,Health.summary(this,watch(),period),17,WHITE);stats.setTypeface(Typeface.MONOSPACE);
+        action(p,"Dnevnik veze",false,()->WatcherCore.history(this));
+        section(p,"OBAVIJESTI   /   UTC DANI");
+        text(p,"Predano usluzi   "+Health.total(this,"sent",period)+"\nBlokirano   "+Health.total(this,"blocked",period)+"\nZaštićeno   "+Health.total(this,"protected",period),16,WHITE);
+        action(p,"Obriši mjerenja",false,()->new AlertDialog.Builder(this).setMessage("Obrisati lokalne statistike veze i obavijesti?").setPositiveButton("Obriši",(d,n)->{Health.p(this).edit().clear().apply();render();}).setNegativeButton("Odustani",null).show());
+        gap(p,16);data(p);
     }
     class Glyph extends View {
         final int type;
@@ -224,9 +371,10 @@ public class Home extends androidx.activity.ComponentActivity {
         Glyph(int i){super(Home.this);type=i;p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.8f);
             p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.setColor(i==page?LIME:MUTED);}
         protected void onDraw(Canvas c){
-            c.scale(getWidth()/24f,getHeight()/24f);
+            c.translate(getPaddingLeft(),getPaddingTop());c.scale((getWidth()-2*getPaddingLeft())/24f,(getHeight()-2*getPaddingTop())/24f);
             if(type==0){c.drawCircle(12,12,7,p);c.drawLine(9,2,15,2,p);c.drawLine(9,22,15,22,p);c.drawLine(12,12,15,9,p);}
             if(type==1)for(int x:new int[]{3,14})for(int y:new int[]{3,14})c.drawRoundRect(x,y,x+7,y+7,2,2,p);
+            if(type==5){c.drawLine(4,17,19,6,p);c.drawCircle(5,17,3,p);c.drawCircle(19,6,3,p);}
             if(type==2){c.drawRoundRect(3,4,21,18,6,6,p);c.drawLine(9,18,6,21,p);c.drawLine(8,11,16,11,p);}
             if(type==4){c.drawLine(4,19,4,12,p);c.drawLine(12,19,12,4,p);c.drawLine(20,19,20,8,p);}
             if(type==3)for(int y:new int[]{7,17}){int x=y==7?8:16;c.drawLine(3,y,x-3,y,p);c.drawCircle(x,y,3,p);c.drawLine(x+3,y,21,y,p);}
@@ -280,7 +428,7 @@ public class Home extends androidx.activity.ComponentActivity {
             text(p,d.getAliasOrName(),15,SKY);
             if(d.isInitialized()&&c.supportsDataFetching(d)){
                 action(p,"Sinkroniziraj podatke",true,()->{
-                    GBApplication.deviceService(d).onFetchRecordedData(RecordedDataTypes.TYPE_SYNC | RecordedDataTypes.TYPE_WORKOUTS);
+                    WatchPort.INSTANCE.sync(d);
                     info("Sinkronizacija je zatražena. Nakon prijenosa osvježi pregled.");
                 });
             }else action(p,"Uređaji i povezivanje",true,this::open);
@@ -370,18 +518,19 @@ public class Home extends androidx.activity.ComponentActivity {
         });
     }
     int arcGroup,arcItem;
-    static final String[] SERIES={"Klasika","Sport","Retro","Moderno"};
-    String arcId(int i){return FACES[arcGroup*6+i];}
-    String dialTitle(){return arcId(arcItem);}
-    String faceName(){return dialTitle();}
+    static final String[] SERIES={"Titanium","Performance","Digital","Tactical","Classic","Experimental"};
+    String arcId(int i){return FACES[arcGroup*4+i];}
+    String dialTitle(){return TITLES[arcGroup*4+arcItem];}
+    String faceName(){return arcId(arcItem);}
     void chooseArc(int g,int i){
         rememberOffset();transition=true;arcGroup=g;arcItem=i;
-        getSharedPreferences("studio",0).edit().putInt("collection24",g).putInt("dial24",i).apply();
+        getSharedPreferences("studio",0).edit().putInt("collectionV3",g).putInt("dialV3",i).apply();
         render();
     }
     void collections(LinearLayout p){
         LinearLayout row=group(p,true);
-        for(int i=0;i<4;i++){
+        for(int i=0;i<6;i++){
+            if(i==3)row=group(p,true);
             int g=i;
             boolean selected=g==arcGroup;
             TextView t=label(SERIES[g],13,selected?INK:WHITE);
@@ -392,7 +541,7 @@ public class Home extends androidx.activity.ComponentActivity {
     }
     void gallery(LinearLayout p){
         SharedPreferences store=getSharedPreferences("studio",0);
-        String key="edition24_"+arcGroup+"_"+arcItem;
+        String key="v3fav_"+arcGroup+"_"+arcItem;
         LinearLayout heading=group(p,true);
         flex(heading,label(dialTitle(),25,WHITE));
         TextView star=label(store.getBoolean(key,false)?"★":"☆",30,LIME);
@@ -401,10 +550,12 @@ public class Home extends androidx.activity.ComponentActivity {
             boolean value=!store.getBoolean(key,false);
             store.edit().putBoolean(key,value).apply();star.setText(value?"★":"☆");
         });
-        p.addView(new Dial(),-1,dp(210));
+        Dial preview=new Dial();p.addView(preview,-1,dp(242));tap(preview,this::editSimulation);
+        text(p,"GT 3 Pro   ·   466 × 466   ·   Simulacija",14,MUTED);
+        action(p, aod?"Prikaži dnevni način":"Prikaži AOD",false,()->{aod=!aod;render();});
         action(p,"Prenesi na sat   ↗",true,()->install(faceName()));
-        int columns=3;
-        for(int r=0;r<2;r++){
+        int columns=4;
+        for(int r=0;r<1;r++){
             LinearLayout row=group(p,true);
             for(int c=0;c<columns;c++){
                 int n=r*columns+c;
@@ -424,8 +575,8 @@ public class Home extends androidx.activity.ComponentActivity {
         action(p,"★   Omiljeni rasporedi",false,()->{
             java.util.ArrayList<String> names=new java.util.ArrayList<>();
             java.util.ArrayList<int[]> ids=new java.util.ArrayList<>();
-            for(int g=0;g<SERIES.length;g++)for(int n=0;n<6;n++){
-                if(store.getBoolean("edition24_"+g+"_"+n,false)){names.add(FACES[g*6+n]);ids.add(new int[]{g,n});}
+            for(int g=0;g<SERIES.length;g++)for(int n=0;n<4;n++){
+                if(store.getBoolean("v3fav_"+g+"_"+n,false)){names.add(TITLES[g*4+n]);ids.add(new int[]{g,n});}
             }
             if(ids.isEmpty()){info("Dodirni zvjezdicu kraj naziva brojčanika.");return;}
             new AlertDialog.Builder(this).setTitle("Omiljeni").setItems(names.toArray(new String[0]),(dialog,i)->chooseArc(ids.get(i)[0],ids.get(i)[1])).show();
@@ -531,7 +682,7 @@ public class Home extends androidx.activity.ComponentActivity {
                         rows.notifyDataSetChanged();
                     };
                     if(i==3)confirmContent(apps.get(key),save);else save.run();
-                }).show();
+                }).setNeutralButton("Privatnost i prioritet", (dialog,n)->sourceOptions(key)).show();
         });
         new AlertDialog.Builder(this).setTitle("Aplikacije   /   "+ordered.size()).setView(panel)
             .setPositiveButton("Gotovo",null).setOnDismissListener(d->{rememberOffset();render();}).show();
@@ -591,14 +742,15 @@ public class Home extends androidx.activity.ComponentActivity {
         top.addView(logo,dp(43),dp(43));
         TextView word=label("WATCHER",16,WHITE);word.setAutoSizeTextTypeUniformWithConfiguration(10,16,1,android.util.TypedValue.COMPLEX_UNIT_SP);word.setMaxLines(1);word.setTypeface(Typeface.DEFAULT_BOLD);word.setLetterSpacing(.12f);flex(top,word);
         status=label("…",13,SKY);status.setBackground(shape(CARD,20));status.setPadding(dp(12),dp(8),dp(12),dp(8));top.addView(status);
+        Glyph settings=new Glyph(3);settings.setContentDescription("Postavke");settings.setPadding(dp(10),dp(10),dp(10),dp(10));top.addView(settings,dp(48),dp(48));tap(settings,()->go(3));
         scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout body=group(null,false);scroll.addView(body);gap(body,12);
         if(page==0){
             model=text(body,"Moj sat",23,WHITE);
             charge=text(body,"",14,MUTED);
-            Dial hero=new Dial();body.addView(hero,-1,dp(223));tap(hero,()->go(1));
-            TextView preview=text(body,"Studio   ·   "+dialTitle()+"   ›",14,SKY);
+            Dial hero=new Dial();body.addView(hero,-1,dp(294));tap(hero,()->go(1));
+            TextView preview=text(body,"Simulacija   ·   "+dialTitle()+"   ›",14,SKY);
             preview.setGravity(Gravity.CENTER);preview.setMinHeight(dp(48));tap(preview,()->go(1));
             action(body,"Poveži sat",true,this::connectSelected);
             connectButton=(TextView)body.getChildAt(body.getChildCount()-1);
@@ -609,21 +761,22 @@ public class Home extends androidx.activity.ComponentActivity {
             }
             section(body,"IZ STUDIJA");
             LinearLayout picks=group(body,true);
-            for(int g:new int[]{0,1,2,3}){
+            for(int g:new int[]{0,2,4,5}){
                 LinearLayout tile=group(null,false);flex(picks,tile);
                 ImageView img=new ImageView(this);
-                try(InputStream in=getAssets().open(FACES[g*6]+".jpg")){img.setImageBitmap(BitmapFactory.decodeStream(in));}catch(IOException ignored){}
-                tile.addView(img,-1,dp(80));text(tile,SERIES[g],12,WHITE).setGravity(Gravity.CENTER);
+                try(InputStream in=getAssets().open(FACES[g*4]+".jpg")){img.setImageBitmap(BitmapFactory.decodeStream(in));}catch(IOException ignored){}
+                tile.addView(img,-1,dp(80));text(tile,TITLES[g*4],12,WHITE).setGravity(Gravity.CENTER);
                 tap(tile,()->{chooseArc(g,0);go(1);});
             }
         }else if(page==1){
             collections(body);
             gallery(body);
-        }else if(page==4){data(body);
+        }else if(page==5){rules(body);
+        }else if(page==4){insights(body);
         }else if(page==2){
             messages(body);
         }else{
-            text(body,"Sustav",32,WHITE);
+            text(body,"Sustav",32,WHITE);ready(body);
             section(body,"VEZA I BATERIJA");
             GBDevice companion=watch();
             boolean tracking=companion!=null&&WatcherCore.active(this,companion.getAddress());
@@ -659,16 +812,16 @@ public class Home extends androidx.activity.ComponentActivity {
                 if(c.getAlarmSlotCount(d)>0)action(body,"Alarmi",false,()->launch(ConfigureAlarms.class,d));
                 action(body,"Sve postavke sata",false,()->DeviceSettingsActivity.start(this,d));
             }
-            section(body,"WATCHER   /   2.2.0");
-            text(body,"Watcher 2.2.0   ·   AGPLv3   ·   Gadgetbridge",13,MUTED);
+            section(body,"WATCHER   /   3.0.0");
+            text(body,"Watcher 3.0.0   ·   AGPLv3   ·   Gadgetbridge",13,MUTED);
         }
-        gap(body,24);
+        text(body,"Your watch. Your rules.",13,MUTED).setGravity(Gravity.CENTER);gap(body,24);
         LinearLayout nav=group(null,!wide);nav.setBackground(shape(CARD,24));
         if(wide){
             LinearLayout.LayoutParams rail=new LinearLayout.LayoutParams(dp(96),-1);
             rail.setMarginEnd(dp(18));shell.addView(nav,0,rail);
         }else shell.addView(nav,-1,-2);
-        for(int i:new int[]{0,4,1,2,3}){
+        for(int i:new int[]{0,1,5,4}){
             int target=i;LinearLayout cell=group(null,false);cell.setGravity(Gravity.CENTER);
             cell.setPadding(0,dp(8),0,dp(8));cell.setSelected(page==i);
             LinearLayout.LayoutParams iconBox=new LinearLayout.LayoutParams(dp(24),dp(24));iconBox.gravity=Gravity.CENTER_HORIZONTAL;
@@ -692,12 +845,17 @@ public class Home extends androidx.activity.ComponentActivity {
         action(p,name+(granted?"   ✓":"   +"),false,()->{if(granted)details();else requestPermissions(new String[]{key},id);});
     }
     protected void onCreate(Bundle b){
-        super.onCreate(b);
+        super.onCreate(b);theme();
+        if(b==null&&!getSharedPreferences("style",0).getBoolean("introduced",false)){
+            getSharedPreferences("style",0).edit().putBoolean("introduced",true).apply();
+            if(watch()==null)setupGuide();
+        }
+        getWindow().setDecorFitsSystemWindows(false);
         LinkGuard.schedule(this);
         getOnBackPressedDispatcher().addCallback(this,back);
         if(b!=null){page=b.getInt("page");int[] saved=b.getIntArray("offsets");if(saved!=null)System.arraycopy(saved,0,offsets,0,Math.min(saved.length,offsets.length));}
-        arcGroup=getSharedPreferences("studio",0).getInt("collection24",0);
-        arcItem=getSharedPreferences("studio",0).getInt("dial24",0);
+        arcGroup=getSharedPreferences("studio",0).getInt("collectionV3",0);
+        arcItem=getSharedPreferences("studio",0).getInt("dialV3",0);
     }
     protected void onSaveInstanceState(Bundle b){rememberOffset();b.putIntArray("offsets",offsets);b.putInt("page",page);super.onSaveInstanceState(b);}
     @Override protected void onActivityResult(int request,int result,Intent data){
@@ -707,7 +865,7 @@ public class Home extends androidx.activity.ComponentActivity {
     protected void onResume(){
         super.onResume();
         WatcherCore.refresh(this);
-        LinkGuard.restore(this);
+        try{LinkGuard.restore(this);}catch(RuntimeException e){WatcherCore.log(this,"Obnova nije dostupna");}
         render();
     }
     protected void onPause(){rememberOffset();timer.removeCallbacks(tick);super.onPause();}
