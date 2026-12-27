@@ -459,7 +459,7 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
             int delay=30;
             try{
                 if (recoverLinks()){
-                    delay=retrySeconds;
+                    delay=retrySeconds+java.util.concurrent.ThreadLocalRandom.current().nextInt(4);
                     retrySeconds=Math.min(180,retrySeconds*2);
                 } else retrySeconds=15;
             }catch(RuntimeException e){
@@ -482,12 +482,12 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
         boolean attempted=false;
         for(GBDevice device:GBApplication.app().getDeviceManager().getDevices()){
             if(!last.contains(device.getAddress()) || !prefs.getAutoReconnect(device))continue;
+            io.github.asxcro.watcher.Health.record(this,device);
             if(device.getState()!=GBDevice.State.NOT_CONNECTED &&
-               device.getState()!=GBDevice.State.WAITING_FOR_RECONNECT)continue;
+               device.getState()!=GBDevice.State.WAITING_FOR_RECONNECT && device.getState()!=GBDevice.State.WAITING_FOR_SCAN)continue;
             if(device.isBusy() || !device.getDeviceCoordinator().isConnectable())continue;
-            WatcherCore.log(this,"Automatski pokušaj povezivanja");
             attempted=true;
-            connectToDevice(device,false);
+            WatcherCore.drive(this,device,true);
         }
         return attempted;
     }
