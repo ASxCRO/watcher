@@ -463,7 +463,7 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                     retrySeconds=Math.min(180,retrySeconds*2);
                 } else retrySeconds=15;
             }catch(RuntimeException e){
-                WatcherCore.log(this,"Odgoda · "+e.getClass().getSimpleName());
+                WatcherCore.log(DeviceCommunicationService.this,"Odgoda · "+e.getClass().getSimpleName());
                 LOG.warn("Link recovery deferred",e);
                 delay=120;
             }
