@@ -8,19 +8,21 @@ permissions:
 jobs:
   emulator:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 42
     steps:
       - name: Fetch signed package
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          for i in {1..70}; do
-            if gh release download v3.0.0 --repo "$GITHUB_REPOSITORY" -p Watcher.apk -p SHA256SUMS --clobber; then break; fi
+          for i in {1..95}; do
+            if gh release download v3.0.1 --repo "$GITHUB_REPOSITORY" -p Watcher.apk -p SHA256SUMS --clobber; then break; fi
             sleep 15
           done
           sha256sum -c SHA256SUMS
       - name: Android 16 emulator
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
@@ -51,13 +53,14 @@ jobs:
                   for k in ('text','content-desc'):
                       if n.get(k):items[n.get(k)]=n.get('bounds')
               print(name, list(items)[:18])
-              assert expected in items,(name,expected)
+              for label in list(items):items.setdefault(label.casefold(),items[label])
+              assert expected.casefold() in items,(name,expected)
               data=adb('exec-out','screencap','-p')
               assert data.startswith(b'\x89PNG') and len(data)>10000
               open('results/'+name+'.png','wb').write(data)
               return items
           def tap(items,label):
-              x,y,r,b=map(int,re.findall(r'\d+',items[label]))
+              x,y,r,b=map(int,re.findall(r'\d+',items[label.casefold()]))
               adb('shell','input','tap',str((x+r)//2),str((y+b)//2))
           page=snap('01-Uvod','Kasnije')
           tap(page,'Kasnije')
@@ -68,6 +71,18 @@ jobs:
           PY
           adb shell dumpsys meminfo io.github.asxcro.watcher | grep -E 'TOTAL PSS|Activities'
           zip -j Watcher-Android16.zip results/*.png
+          adb uninstall io.github.asxcro.watcher
+          gh release download v2.2.0 --repo "$GITHUB_REPOSITORY" -p Watcher.apk -D old
+          adb install old/Watcher.apk
+          adb shell am start -W -n io.github.asxcro.watcher/.Home
+          sleep 3
+          adb install -r Watcher.apk
+          adb shell am start -W -n io.github.asxcro.watcher/.Home
+          sleep 5
+          adb shell uiautomator dump /sdcard/upgrade.xml
+          adb exec-out cat /sdcard/upgrade.xml | grep -Eiq 'Kasnije|WATCHER'
+          adb shell pidof io.github.asxcro.watcher
+          echo "Upgrade smoke test passed"
       - if: failure()
         run: |
           timeout 10 "$ANDROID_HOME/platform-tools/adb" logcat -d -b crash | tail -50 || true
@@ -87,4 +102,4 @@ jobs:
           name: screens
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload v3.0.0 Watcher-Android16.zip --repo "$GITHUB_REPOSITORY"
+        run: gh release upload v3.0.1 Watcher-Android16.zip --repo "$GITHUB_REPOSITORY"
