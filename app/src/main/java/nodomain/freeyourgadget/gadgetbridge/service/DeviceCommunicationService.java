@@ -496,7 +496,13 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
         if(!hasPrefs())return;
         GBPrefs prefs=getPrefs();
         Set<String> last=new HashSet<>(prefs.getStringSet(GBPrefs.LAST_DEVICE_ADDRESSES,Collections.emptySet()));
-        if(target==null)last.clear();else last.remove(target.getAddress());
+        if(target==null){
+            for(String address:last)WatcherCore.cancel(address);
+            last.clear();
+        }else{
+            WatcherCore.cancel(target.getAddress());
+            last.remove(target.getAddress());
+        }
         prefs.getPreferences().edit().putStringSet(GBPrefs.LAST_DEVICE_ADDRESSES,last).apply();
     }
 
