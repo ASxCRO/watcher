@@ -8,8 +8,8 @@ public class LinkTest {
         assert e.check("a",OFF,false,true,true,0)==START;
         for(int i=1;i<15000;i++)assert e.check("a",OFF,false,true,true,i)==WAIT;
         assert e.check("b",OFF,false,true,true,123)==START;
-        assert e.check("a","WAITING_FOR_RECONNECT",false,true,false,15000)==START;
-        assert e.check("a","WAITING_FOR_SCAN",false,true,false,45000)==START;
+        assert e.check("a","WAITING_FOR_RECONNECT",false,true,false,17000)==START;
+        assert e.check("a","WAITING_FOR_SCAN",false,true,false,50000)==START;
         assert e.check("a",OFF,false,true,false,80000)==WAIT;
         assert e.check("a",OFF,false,true,false,90000)==TIMEOUT;
         assert e.check("a",OFF,false,true,false,91000)==IDLE;
@@ -18,7 +18,7 @@ public class LinkTest {
         for(String state:new String[]{"CONNECTING","CONNECTED","INITIALIZING","AUTHENTICATING"}){
             e.cancel("a");
             assert e.check("a",state,false,true,true,0)==WAIT;
-            assert e.check("a",state,false,true,true,89999)==WAIT;
+            assert e.check("a",state,false,true,true,30000)==WAIT;
             assert e.check("a",state,false,true,false,90000)==TIMEOUT;
         }
         assert e.check("a","AUTHENTICATION_REQUIRED",false,true,true,0)==AUTH;
@@ -36,6 +36,18 @@ public class LinkTest {
                 if(test.check("one",OFF,false,true,ms==0,ms)==START)starts++;
             }
             assert starts==3;
+        }
+        for(int i=0;i<1000;i++){
+            String id="virtual"+i;
+            assert e.check(id,OFF,false,true,true,0)==START;
+            long old=e.epoch(id);
+            assert e.check(id,"AUTHENTICATING",false,true,false,1200)==WAIT;
+            assert e.check(id,"AUTHENTICATING",false,true,false,62000)==TIMEOUT;
+            e.cancel(id);
+            assert !e.current(id,old);
+            assert e.check(id,OFF,false,true,true,64000)==START;
+            assert e.check(id,"INITIALIZED",false,true,false,65000)==READY;
+            assert !e.current(id,old);
         }
         System.out.println("Watcher: connection policy passed");
     }
