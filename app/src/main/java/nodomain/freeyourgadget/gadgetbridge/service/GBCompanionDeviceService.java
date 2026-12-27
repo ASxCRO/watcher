@@ -17,6 +17,7 @@
 
 package nodomain.freeyourgadget.gadgetbridge.service;
 
+import io.github.asxcro.watcher.WatcherCore;
 import android.companion.AssociationInfo;
 import android.companion.CompanionDeviceManager;
 import android.companion.CompanionDeviceService;
@@ -54,7 +55,7 @@ public class GBCompanionDeviceService extends CompanionDeviceService {
     public void onDeviceAppeared(@NonNull String address) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             LOG.debug("observed device {} via onDeviceAppeared(old {})", address, Build.VERSION.SDK_INT);
-            BluetoothConnectReceiver.observedDevice(address);
+            WatcherCore.presence(this,address,true);
         }
     }
 
@@ -62,7 +63,7 @@ public class GBCompanionDeviceService extends CompanionDeviceService {
     @DeprecatedSinceApi(api = Build.VERSION_CODES.TIRAMISU)
     @Override
     public void onDeviceDisappeared(@NonNull String address) {
-        // nop - the super is abstract in older versions
+        WatcherCore.presence(this,address,false);
     }
 
     @SuppressWarnings("deprecation")
@@ -75,7 +76,7 @@ public class GBCompanionDeviceService extends CompanionDeviceService {
             if (mac != null) {
                 String address = mac.toString();
                 LOG.debug("observed device {} via onDeviceAppeared(new {})", address, Build.VERSION.SDK_INT);
-                BluetoothConnectReceiver.observedDevice(address);
+                WatcherCore.presence(this,address,true);
             }
         }
     }
@@ -85,7 +86,7 @@ public class GBCompanionDeviceService extends CompanionDeviceService {
     @DeprecatedSinceApi(api = Build.VERSION_CODES.BAKLAVA)
     @Override
     public void onDeviceDisappeared(@NonNull AssociationInfo associationInfo) {
-        // nop - the super is abstract in older versions
+        if(associationInfo.getDeviceMacAddress()!=null)WatcherCore.presence(this,associationInfo.getDeviceMacAddress().toString(),false);
     }
 
     @RequiresApi(api = Build.VERSION_CODES.BAKLAVA)
@@ -105,6 +106,8 @@ public class GBCompanionDeviceService extends CompanionDeviceService {
         };
 
         switch (code) {
+            case DevicePresenceEvent.EVENT_BLE_DISAPPEARED:
+            case DevicePresenceEvent.EVENT_BT_DISCONNECTED:
             case DevicePresenceEvent.EVENT_BLE_APPEARED:
             case DevicePresenceEvent.EVENT_BT_CONNECTED:
             case DevicePresenceEvent.EVENT_SELF_MANAGED_APPEARED:
@@ -119,7 +122,7 @@ public class GBCompanionDeviceService extends CompanionDeviceService {
                         if (mac != null) {
                             String address = mac.toString();
                             LOG.debug("observed device {} via {}", address, type);
-                            BluetoothConnectReceiver.observedDevice(address);
+                            WatcherCore.presence(this,address,code!=DevicePresenceEvent.EVENT_BLE_DISAPPEARED && code!=DevicePresenceEvent.EVENT_BT_DISCONNECTED);
                             return;
                         }
                     }
