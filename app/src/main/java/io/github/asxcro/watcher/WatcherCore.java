@@ -145,8 +145,27 @@ public final class WatcherCore {
             if(!p.getStringSet(GBPrefs.LAST_DEVICE_ADDRESSES,Collections.emptySet()).contains(d.getAddress()))return;
             if(d.getState()!=GBDevice.State.NOT_CONNECTED&&d.getState()!=GBDevice.State.WAITING_FOR_RECONNECT&&d.getState()!=GBDevice.State.WAITING_FOR_SCAN)return;
             log(c,"Obnova nakon otkrivanja sata");
-            GBApplication.deviceService(d).connect();
+            drive(c,d,true);
         }catch(RuntimeException e){log(c,"Obnova odgođena · "+e.getClass().getSimpleName());}
+    }
+    private static final LinkEngine engine=new LinkEngine();
+    public static void cancel(String id){engine.cancel(id);}
+    static LinkEngine.Step drive(Context c,GBDevice d,boolean manual){
+        String id=d.getAddress();
+        try{
+            android.bluetooth.BluetoothAdapter adapter=android.bluetooth.BluetoothAdapter.getDefaultAdapter();
+            boolean allowed=LinkGuard.allowed(c)&&adapter!=null&&adapter.isEnabled()&&d.getDeviceCoordinator().isConnectable();
+            LinkEngine.Step step=engine.check(id,d.getState().name(),d.isBusy(),allowed,manual,android.os.SystemClock.elapsedRealtime());
+            if(step==LinkEngine.Step.START){
+                log(c,manual?"Izravno povezivanje":"Ponovni pokušaj");
+                GBApplication.deviceService(d).connect();
+            }else if(step==LinkEngine.Step.TIMEOUT)log(c,"Veza nije uspostavljena u 90 s");
+            return step;
+        }catch(RuntimeException e){
+            cancel(id);
+            log(c,"Povezivanje odbijeno · "+e.getClass().getSimpleName());
+            return LinkEngine.Step.BLOCKED;
+        }
     }
     static void history(Home h){
         exit(h);
