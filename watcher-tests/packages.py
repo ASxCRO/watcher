@@ -54,4 +54,4 @@ assert "CallLog.Calls" not in (java / "io/github/asxcro/watcher/CallerIdentity.j
 
 assert 'ControlCenterv2' not in home and 'watcher.RECONNECT' not in home
 assert 'WatcherCore.drive(this,d,true)' in home
-assert 'GBApplication.deviceService(d).connect()' in (java / "io/github/asxcro/watcher/WatcherCore.java").read_text()
+assert 'WatchPort.INSTANCE.connect(d)' in (java / "io/github/asxcro/watcher/WatcherCore.java").read_text()
