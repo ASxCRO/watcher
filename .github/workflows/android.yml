@@ -66,6 +66,43 @@ jobs:
               assert len(names)==24 and names=={"assets/"+n for n in studio.namelist()}
               for n in studio.namelist():assert apk.read("assets/"+n)==studio.read(n)
           PY
+      - name: Android 16 emulator
+        run: |
+          set -eu
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          sudo chmod 666 /dev/kvm
+          sdkmanager "platform-tools" "emulator" "system-images;android-36;google_apis;x86_64" >/dev/null
+          echo no | avdmanager create avd -n watchertest -k "system-images;android-36;google_apis;x86_64" -d pixel_6 --force
+          emulator -list-avds
+          emulator -avd watchertest -no-window -no-audio -no-snapshot -gpu swiftshader -no-boot-anim > /tmp/emu.log 2>&1 &
+          timeout 90 adb wait-for-device || { tail /tmp/emu.log; exit 1; }
+          for i in {1..90};do if adb shell getprop sys.boot_completed | grep -q 1; then break;fi;sleep 3;done
+          adb shell input keyevent 82
+          adb shell settings put secure immersive_mode_confirmations confirmed
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/smoke.p12" -storepass android -alias test -keyalg RSA -validity 2 -dname "CN=Emulator"
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/smoke.p12" --ks-pass pass:android --out smoke.apk unsigned.apk
+          adb install smoke.apk
+          trap 'timeout 10 adb logcat -d -b crash | tail -50 || true' EXIT
+          adb shell am start -W -n io.github.asxcro.watcher/.Home
+          sleep 5
+          adb shell uiautomator dump /sdcard/first.xml
+          adb exec-out cat /sdcard/first.xml | grep -Eq 'Kasnije|WATCHER'
+          adb shell input keyevent 4
+          sleep 2
+          adb shell am force-stop io.github.asxcro.watcher
+          adb shell am start -W -n io.github.asxcro.watcher/.Home
+          sleep 5
+          adb shell uiautomator dump /sdcard/again.xml
+          adb exec-out cat /sdcard/again.xml | grep -Fq 'WATCHER'
+          adb shell pidof io.github.asxcro.watcher
+          if adb logcat -d -b crash | grep -q 'Process: io.github.asxcro.watcher'; then exit 1; fi
+          echo "Verified first and repeat launch on Android 16"
+          trap - EXIT
+          adb emu kill || true
       - uses: actions/upload-artifact@v5
         with:
           name: unsigned
@@ -117,7 +154,7 @@ jobs:
           else
             test -n "$STORE" && test -n "$STORE_PASS" && test -n "$KEY_PASS" && test -n "$ALIAS" || { echo "::error::Nepotpune tajne za potpisivanje"; exit 1; }
             printf %s "$STORE" | base64 -d > "$key"
-            echo "Watcher 3.0 · Your watch. Your rules. Razvojno izdanje, potrebna potvrda na satu. APK je potpisan ključem projekta Watcher." > notes.txt
+            echo "Watcher 3.0.1 · Ispravak rušenja pri pokretanju na Androidu 16. Razvojno izdanje, potrebna potvrda na satu. APK je potpisan ključem projekta Watcher." > notes.txt
           fi
           "$tools/apksigner" sign --ks "$key" --ks-key-alias "$ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out Watcher.apk unsigned.apk
           "$tools/apksigner" verify --verbose --print-certs Watcher.apk > signature.txt
