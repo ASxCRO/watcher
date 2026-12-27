@@ -9,7 +9,7 @@
     "--rename-apks"
   ],
   "disabled": [],
-  "endTimestamp": 1798319754083,
+  "endTimestamp": 1798356926044,
   "failedBuilds": {},
   "jarsigner": "/usr/bin/jarsigner",
   "keytool": "/usr/bin/keytool",
@@ -23,14 +23,14 @@
     "io.github.asxcro.watcher"
   ],
   "stages": {
-    "delete_disabled_builds": 1798319749735,
-    "index.make repo": 1798319751647,
-    "prepare_apps repo": 1798319751647,
-    "process_apks": 1798319749735,
-    "read_added_date_from_all_apks": 1798319751646,
-    "remove_apks": 1798319751646,
-    "scan_repo_files": 1798319751646
+    "delete_disabled_builds": 1798356919793,
+    "index.make repo": 1798356922696,
+    "prepare_apps repo": 1798356922695,
+    "process_apks": 1798356919793,
+    "read_added_date_from_all_apks": 1798356922695,
+    "remove_apks": 1798356922695,
+    "scan_repo_files": 1798356922694
   },
-  "startTimestamp": 1798319749000,
+  "startTimestamp": 1798356919000,
   "subcommand": "update"
 }
