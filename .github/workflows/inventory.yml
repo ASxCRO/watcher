@@ -1,0 +1,34 @@
+name: Instrument audit
+on:
+  push:
+    branches: [instrument-qa]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 60
+          persist-credentials: false
+      - run: |
+          echo "FILES $(git ls-files | wc -l)"
+          git log --oneline -12 -- app/src/main/java/io/github/asxcro tools/layouts.py
+          git grep -inE 'TODO|FIXME|placeholder|mock|not implemented' > /tmp/markers || true
+          wc -l /tmp/markers
+          grep -i 'io/github/asxcro' /tmp/markers || true
+          git ls-files | grep -Ei 'Huawei.*(SampleProvider|Watchface|InstallHandler)|WatchFace.*(proto|\.xml$)|\.glb$' | head -40
+          python3 -m pip install --quiet Pillow==11.3.0
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          from io import BytesIO
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          for p in Path("app/src/main/assets").glob("*.hwt"):
+              z=ZipFile(p);w=ZipFile(BytesIO(z.read("com.huawei.watchface")))
+              print("FACE",p.name,z.read("description.xml")[:300])
+              for l in ET.fromstring(w.read("watchface/watch_face_config.xml")).iter("layer"):
+                  if l.get("draw_type")=="combined_res":print("ITEM",l.attrib)
+          PY
+          bash watcher-tests/check.sh
