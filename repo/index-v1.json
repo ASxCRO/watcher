@@ -1,6 +1,6 @@
 {
   "repo": {
-    "timestamp": 1798376979000,
+    "timestamp": 1798378542000,
     "version": 20002,
     "name": "Watcher",
     "icon": "icon.png",
@@ -16,27 +16,27 @@
       "categories": [
         "Connectivity"
       ],
-      "suggestedVersionCode": "312",
+      "suggestedVersionCode": "313",
       "description": "24 broj\u010danika za GT 3 Pro, Bluetooth, treninzi i upravljanje obavijestima. Identifikacija pozivatelja mo\u017ee tra\u017eiti pristup zapisniku poziva.\nNeslu\u017ebena izvedenica projekta Gadgetbridge.\n",
       "issueTracker": "https://github.com/ASxCRO/watcher/issues",
       "license": "AGPL-3.0-only",
       "name": "Watcher",
       "sourceCode": "https://github.com/ASxCRO/watcher",
       "summary": "Lokalno upravljanje satom Huawei Watch GT 3 Pro",
-      "added": 1798376979000,
+      "added": 1798378542000,
       "packageName": "io.github.asxcro.watcher",
-      "lastUpdated": 1798376979000
+      "lastUpdated": 1798378542000
     }
   ],
   "packages": {
     "io.github.asxcro.watcher": [
       {
-        "added": 1798376979000,
-        "apkName": "io.github.asxcro.watcher_312.apk",
+        "added": 1798378542000,
+        "apkName": "io.github.asxcro.watcher_313.apk",
         "features": [
           "android.hardware.bluetooth"
         ],
-        "hash": "02c3a1faf8f619dc0c39eca68bc006e2c9b48fe364ef5394fc3dbe2be8c2d57d",
+        "hash": "112e8f6392019227f6cfc5e685348924cd0edb6ee63ca83c4a75f8d68324393c",
         "hashType": "sha256",
         "minSdkVersion": 30,
         "nativecode": [
@@ -144,8 +144,8 @@
             null
           ]
         ],
-        "versionCode": 312,
-        "versionName": "3.0.0"
+        "versionCode": 313,
+        "versionName": "3.0.1"
       }
     ]
   }
