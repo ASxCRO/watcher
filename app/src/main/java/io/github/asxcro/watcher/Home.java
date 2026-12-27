@@ -261,7 +261,7 @@ public class Home extends androidx.activity.ComponentActivity {
                     var provider=device.getDeviceCoordinator().getSampleProvider(device,db.getDaoSession());
                     for(var sample:provider.getAllActivitySamples((int)result.start,(int)now))
                         result.add(sample.getTimestamp(),sample.getSteps(),sample.getHeartRate());
-                }catch(RuntimeException unavailable){
+                }catch(Exception unavailable){
                     runOnUiThread(()->busy=false);return;
                 }
                 runOnUiThread(()->{
@@ -365,12 +365,14 @@ public class Home extends androidx.activity.ComponentActivity {
         int[] accents={0xffd4f65a,0xff91bcff,0xff185484,0xff79ecac,0xffffae63,0xfff3f4f5,0xffd4f65a};
         INK=bases[v];LIME=accents[v];
         if(v==6&&Build.VERSION.SDK_INT>=31){INK=getColor(android.R.color.system_neutral1_900);LIME=getColor(android.R.color.system_accent1_200);}
+        int accent=getSharedPreferences("style",0).getInt("accent",0);
+        if(accent>0&&accent<=4)LIME=(v==2?new int[]{0,0xff3d5300,0xff155373,0xff7c3509,0xff105744}:new int[]{0,0xffd4f65a,0xff84d9ff,0xffffb577,0xff53d6a0})[accent];
         if(v==2){WHITE=0xff121923;CARD=0xffd0dbe6;MUTED=0xff455365;SKY=0xff265a7a;}
 
     }
     void chooseTheme(){
         SharedPreferences p=getSharedPreferences("style",0);
-        new AlertDialog.Builder(this).setTitle("Izgled").setSingleChoiceItems(themes,p.getInt("theme",0),(d,n)->{
+        new AlertDialog.Builder(this).setTitle("Izgled").setNeutralButton("Naglasak",(dialog,which)->new AlertDialog.Builder(this).setTitle("Boja naglaska").setItems(new String[]{"Iz teme","Limeta","Led","Bakar","Menta"},(choice,index)->{p.edit().putInt("accent",index).apply();recreate();}).show()).setSingleChoiceItems(themes,p.getInt("theme",0),(d,n)->{
             p.edit().putInt("theme",n).apply();d.dismiss();recreate();
         }).show();
     }
@@ -463,6 +465,7 @@ public class Home extends androidx.activity.ComponentActivity {
         section(p,"VEZA   /   MJERENI INTERVALI");
         TextView stats=text(p,Health.summary(this,watch(),period),17,WHITE);stats.setTypeface(Typeface.MONOSPACE);
         action(p,"Dnevnik veze",false,()->WatcherCore.history(this));
+        action(p,"Otvori rutu   ·   GPX / TCX",false,()->importTrack.launch(new String[]{"*/*"}));
         section(p,"OBAVIJESTI   /   UTC DANI");
         text(p,"Predano usluzi   "+Health.total(this,"sent",period)+"\nBlokirano   "+Health.total(this,"blocked",period)+"\nZaštićeno   "+Health.total(this,"protected",period),16,WHITE);
         action(p,"Obriši mjerenja",false,()->new AlertDialog.Builder(this).setMessage("Obrisati lokalne statistike veze i obavijesti?").setPositiveButton("Obriši",(d,n)->{Health.p(this).edit().clear().apply();render();}).setNegativeButton("Odustani",null).show());
@@ -642,6 +645,29 @@ public class Home extends androidx.activity.ComponentActivity {
             row.addView(t,lp);tap(t,()->chooseArc(g,0));
         }
     }
+    final androidx.activity.result.ActivityResultLauncher<String> saveDraft=registerForActivityResult(
+        new androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),uri->{
+            if(uri==null)return;
+            String draft=getSharedPreferences("project",0).getString("canvas","");
+            worker.execute(()->{
+                try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                    if(out==null||draft.isEmpty())throw new IOException();
+                    out.write(draft.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                }catch(Exception e){runOnUiThread(()->info("Izvoz nije uspio."));return;}
+                runOnUiThread(()->info("Nacrt je izvezen."));
+            });
+        });
+    final androidx.activity.result.ActivityResultLauncher<String[]> importTrack=registerForActivityResult(
+        new androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),uri->{
+            if(uri==null)return;
+            info("Učitavam GPS zapis…");
+            worker.execute(()->{
+                try(InputStream in=getContentResolver().openInputStream(uri)){
+                    Route route=Route.parse(in);
+                    runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()&&getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))TrackView.open(this,route);});
+                }catch(Exception e){runOnUiThread(()->{if(!isDestroyed())info("Provjeri GPX ili TCX. Potrebne su dvije točke, do 12 MB i 100 000 točaka.");});}
+            });
+        });
     void gallery(LinearLayout p){
         SharedPreferences store=getSharedPreferences("studio",0);
         String key="v3fav_"+arcGroup+"_"+arcItem;
@@ -657,6 +683,7 @@ public class Home extends androidx.activity.ComponentActivity {
         text(p,"GT 3 Pro   ·   466 × 466   ·   Simulacija",14,MUTED);
         action(p, aod?"Prikaži dnevni način":"Prikaži AOD",false,()->{aod=!aod;render();});
         action(p,"Prenesi na sat   ↗",true,()->install(faceName()));
+        action(p,"Uredi vlastiti nacrt",false,()->new StudioCanvas(this).open());
         int columns=4;
         for(int r=0;r<1;r++){
             LinearLayout row=group(p,true);
@@ -919,8 +946,8 @@ public class Home extends androidx.activity.ComponentActivity {
                 if(c.getAlarmSlotCount(d)>0)action(body,"Alarmi",false,()->launch(ConfigureAlarms.class,d));
                 action(body,"Sve postavke sata",false,()->DeviceSettingsActivity.start(this,d));
             }
-            section(body,"WATCHER   /   3.0.1");
-            text(body,"Watcher 3.0.1   ·   AGPLv3   ·   Gadgetbridge",13,MUTED);
+            section(body,"WATCHER   /   3.0.2");
+            text(body,"Watcher 3.0.2   ·   AGPLv3   ·   Gadgetbridge",13,MUTED);
         }
         text(body,"Your watch. Your rules.",13,MUTED).setGravity(Gravity.CENTER);gap(body,24);
         LinearLayout nav=group(null,!wide);nav.setBackground(shape(CARD,24));
@@ -937,7 +964,7 @@ public class Home extends androidx.activity.ComponentActivity {
             caption.setGravity(Gravity.CENTER);caption.setMaxLines(1);caption.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);
             cell.addView(caption,-1,dp(20));
             cell.setContentDescription(TABS[i]);cell.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-            if(i==page)cell.setBackground(shape(0xff30372a,22));
+            if(i==page)cell.setBackground(shape(INK==0xffe6eef7?0xffbecfdf:0xff272c24,16));
             if(wide)nav.addView(cell,new LinearLayout.LayoutParams(-1,0,1));else nav.addView(cell,new LinearLayout.LayoutParams(0,dp(64),1));
             tap(cell,()->go(target));
         }
