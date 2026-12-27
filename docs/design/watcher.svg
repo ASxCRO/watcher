@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="288" height="240" viewBox="0 0 288 240">
+<title>Watcher · 24 dp</title>
+<rect width="288" height="240" fill="#090a0b"/>
+<g stroke="#f3f4f5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+  <g transform="translate(12 12)"><path id="watch" d="M9 2H15M9 22H15M19 12A7 7 0 1 1 5 12A7 7 0 1 1 19 12M12 12L15 9M21 9V11"/></g>
+  <g transform="translate(60 12)"><path id="crown" d="M3 9H8V15H3M8 5H18L21 8V16L18 19H8ZM12 8V16M16 8V16"/></g>
+  <g transform="translate(108 12)"><path id="strap" d="M7 3H17L18 8H6ZM6 11H18V16H6ZM8 19H16M10 22H14"/></g>
+  <g transform="translate(156 12)"><path id="battery" d="M4 6H17Q19 6 19 8V16Q19 18 17 18H4Q2 18 2 16V8Q2 6 4 6ZM22 10V14M6 10V14M10 10V14"/></g>
+  <g transform="translate(204 12)"><path id="charging" d="M14 2L5 14H11L10 22L19 10H13Z"/></g>
+  <g transform="translate(252 12)"><path id="bluetooth" d="M5 6L17 17L11 22V2L17 7L5 18"/></g>
+  <g transform="translate(12 60)"><path id="sync" d="M20 10A8 8 0 0 0 5 8M4 4V9H9M4 14A8 8 0 0 0 19 16M20 20V15H15"/></g>
+  <g transform="translate(60 60)"><path id="pulse" d="M2 12H7L10 4L14 20L17 12H22"/></g>
+  <g transform="translate(108 60)"><path id="oxygen" d="M12 2C10 6 5 10 5 14A7 7 0 0 0 19 14C19 10 14 6 12 2ZM9 15Q9 17 12 18"/></g>
+  <g transform="translate(156 60)"><path id="sleep" d="M20 15A9 9 0 0 1 9 4A9 9 0 1 0 20 15ZM17 3V9M14 6H20"/></g>
+  <g transform="translate(204 60)"><path id="stress" d="M3 16C6 16 6 8 9 8S12 16 15 16S18 8 21 8M3 20H8M16 4H21"/></g>
+  <g transform="translate(252 60)"><path id="steps" d="M5 13C2 4 10 1 10 8L9 13ZM6 17H9V20H6ZM15 10C14 2 21 1 20 8L19 11ZM15 14L18 15L17 18L14 17Z"/></g>
+  <g transform="translate(12 108)"><path id="calories" d="M12 2C14 8 20 9 19 15A7 7 0 0 1 5 15Q5 11 8 9L9 13Q13 10 12 2ZM12 16L11 19"/></g>
+  <g transform="translate(60 108)"><path id="walk" d="M15 4A1.5 1.5 0 1 1 12 4A1.5 1.5 0 1 1 15 4M6 13L7 9L12 7L16 12H20M12 7L10 14L15 17L16 22M10 14L8 19L4 21"/></g>
+  <g transform="translate(108 108)"><path id="run" d="M19 4A1.5 1.5 0 1 1 16 4A1.5 1.5 0 1 1 19 4M5 9L9 6L14 8L17 12L22 10M14 8L10 14L16 16L13 22M10 14L6 17L2 15"/></g>
+  <g transform="translate(156 108)"><path id="cycle" d="M10 16A4 4 0 1 1 2 16A4 4 0 1 1 10 16M22 16A4 4 0 1 1 14 16A4 4 0 1 1 22 16M6 16L10 9H16L18 16M8 6H11M16 9L15 5H19"/></g>
+  <g transform="translate(204 108)"><path id="hike" d="M2 20L10 5L18 20ZM14 12L17 8L22 20H18M7 11L10 13L13 11"/></g>
+  <g transform="translate(252 108)"><path id="weights" d="M2 10V14M5 7V17M8 5V19M8 12H16M16 5V19M19 7V17M22 10V14"/></g>
+  <g transform="translate(12 156)"><path id="swim" d="M2 16Q5 13 9 16T16 16T22 16M2 20Q5 17 9 20T16 20T22 20M4 12L12 8L7 5L11 2M21 9A2 2 0 1 1 17 9A2 2 0 1 1 21 9"/></g>
+  <g transform="translate(60 156)"><path id="gps" d="M20 12A8 8 0 1 1 4 12A8 8 0 1 1 20 12M12 2V6M12 18V22M2 12H6M18 12H22M12 12H12.1"/></g>
+  <g transform="translate(108 156)"><path id="map" d="M3 6L9 3L15 6L21 3V18L15 21L9 18L3 21ZM9 3V18M15 6V21"/></g>
+  <g transform="translate(156 156)"><path id="altitude" d="M3 18L10 8L17 18ZM19 13V3M16 6L19 3L22 6M3 21H21"/></g>
+  <g transform="translate(204 156)"><path id="compass" d="M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12M16 7L14 14L8 17L10 10Z"/></g>
+  <g transform="translate(252 156)"><path id="faces" d="M3 5Q3 3 5 3H10V10H3ZM14 3H19Q21 3 21 5V10H14ZM3 14H10V21H5Q3 21 3 19ZM14 14H21V19Q21 21 19 21H14Z"/></g>
+  <g transform="translate(12 204)"><path id="alerts" d="M4 17L6 13V9A6 6 0 0 1 18 9V13L20 17ZM10 21H14"/></g>
+  <g transform="translate(60 204)"><path id="devices" d="M11 20H5V3H15V8M7 6H11M21 15A4 4 0 1 1 13 15A4 4 0 1 1 21 15M16 9H18M16 21H18"/></g>
+  <g transform="translate(108 204)"><path id="privacy" d="M12 2L20 5V11Q20 18 12 22Q4 18 4 11V5ZM9 12L11 14L16 9"/></g>
+  <g transform="translate(156 204)"><path id="export" d="M4 14V20H20V14M12 15V3M7 8L12 3L17 8"/></g>
+  <g transform="translate(204 204)"><path id="settings" d="M3 7H5M11 7H21M3 17H13M19 17H21M11 7A3 3 0 1 1 5 7A3 3 0 1 1 11 7M19 17A3 3 0 1 1 13 17A3 3 0 1 1 19 17"/></g>
+  <g transform="translate(252 204)"><path id="automation" d="M7 15L17 8M8 17A3 3 0 1 1 2 17A3 3 0 1 1 8 17M22 6A3 3 0 1 1 16 6A3 3 0 1 1 22 6"/></g>
+</g>
+</svg>
