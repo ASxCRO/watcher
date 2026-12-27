@@ -73,7 +73,7 @@ def archive(files):
 def serialize(img, fmt):
     buf = BytesIO()
     if fmt=='PNG':img.save(buf,fmt,optimize=True)
-    else:img.save(buf,fmt,quality=58,optimize=True)
+    else:img.save(buf,fmt,quality=90,optimize=True)
     return buf.getvalue()
 
 def encode(img):
@@ -91,103 +91,6 @@ def encode(img):
 
 
 # Centres of hour pair, minute pair and optional analogue subdial.
-# Third field is width for numbers and diameter for dials.
-def geometry(g,j):
-    if g>=12:
-        shift=(g-13)*17
-        y=233+shift
-        return [
-            ((178,355,94),(288,355,94),(233,164+shift,196)),
-            ((171,111,94),(295,111,94),(233,298+shift,185)),
-            ((338,170,90),(338,296,90),(157+shift,233,193)),
-            ((128,170,90),(128,296,90),(309+shift,233,193)),
-            ((125,130+shift,94),(341,336,94),(233,233,114)),
-            ((112,330,90),(352,140+shift,90),(233,233,118)),
-            ((120,y,124),(346,y,124),(233,102,94)),
-            ((180,301+shift,98),(290,301+shift,98),(233,151,154)),
-            ((164,149,116),(300,149,116),(233,317+shift,160)),
-            ((233,127+shift,134),(233,311,134),(378,233,102))
-        ][j]
-    a=j%3-1
-    b=j//3-1
-    if g==0: # single-line hours, colon, minutes
-        y=233+90*b
-        return (150+a*23,y,138-12*abs(b)),(316+a*23,y,138-12*abs(b)),None
-    if g==1: # high stacked hours
-        return (233+67*a,154,144),(233+67*b,312,144),None
-    if g==2: # asymmetric hours
-        return (161,233+62*a,187),(341,233+96*b,98),None
-    if g==3: # long minutes
-        return (123,233+94*a,96),(302,233+59*b,182),None
-    if g==4: # falling diagonal
-        return (154+32*a,140+18*b,114),(310+33*b,315-17*a,114),None
-    if g==5: # ascending diagonal
-        return (150+25*a,297-28*b,121),(307+26*b,157+21*a,122),None
-    if g==6: # time separated by a mechanical centre
-        return (101,233+69*a,86),(365,233+69*b,86),(233,233,146)
-    if g==7: # meridian
-        return (233+64*a,98,86),(233+65*b,368,86),(233,233,150)
-    if g==8: # analogue at twelve
-        return (155+20*a,310+26*b,106),(305+20*a,310-26*b,106),(233-44*a,141,156)
-    if g==9: # analogue at six
-        return (156+24*b,153+26*a,110),(310+24*b,153-26*a,110),(233+45*a,322,151)
-    if g==10: # regulator left
-        return (320+26*a,159,107),(320+26*b,306,107),(145,233+48*a,155)
-    return (143+27*a,158,108),(143+27*b,307,108),(320,233+44*b,155)
-
-def box(x,y,w,h):
-    return int(x-w//2),int(y-h//2),int(x-w//2+w),int(y-h//2+h)
-
-def inside(rect):
-    x,y,r,b=rect
-    return all((i-233)**2+(j-233)**2<=226**2 for i in [x,r] for j in [y,b])
-
-def clear(rect,others):
-    x,y,r,b=rect
-    return all(x>=c+6 or r<=a-6 or y>=d+6 or b<=k-6 for a,k,c,d in others)
-
-def plan(g,j):
-    hour,minute,dial=geometry(g,j)
-    used=[]
-    for x,y,size in (hour,minute):
-        w=size//2*2
-        h=int(w*.91)
-        rect=box(x,y,w,h)
-        while not inside(rect) or not clear(rect,used):
-            w-=4
-            assert w>=66,(g,j,rect,used)
-            h=int(w*.91)
-            rect=box(x,y,w,h)
-        used.append(rect)
-    if dial:
-        x,y,size=dial
-        while not clear(box(x,y,size,size),used) or not inside(box(x,y,size,size)):
-            size-=4
-            assert size>=94,(g,j,used)
-        used.append(box(x,y,size,size))
-    if g==0:used.append(box((used[0][2]+used[1][0])//2,hour[1],10,40))
-    dims={'date':(92,36),'pulse':(72,59),'steps':(110,59),'battery':(72,59),'kcal':(94,59),'seconds':(56,58)}
-    sets=[('date','steps','pulse'),('seconds','date','battery'),('steps','kcal','date'),
-          ('pulse','battery','seconds'),('date','battery','steps','pulse'),('seconds','steps','date'),
-          ('battery','kcal','pulse'),('steps','seconds','battery','date'),('date','pulse','seconds','kcal')]
-    anchors=[(233,66),(233,395),(85,233),(381,233),(124,113),(342,353),(333,115),(122,345)]
-    slots={}
-    for n,key in enumerate(((('date','battery'),('date',),('date','seconds'))[g-12] if g>=12 else sets[j])):
-        ax,ay=anchors[(j*3+g+n*3)%len(anchors)]
-        w,h=dims[key]
-        options=[]
-        for x in range(53,414,10):
-            for y in range(53,414,10):
-                rect=box(x,y,w,h)
-                if inside(rect) and clear(rect,used):
-                    score=(x-ax)**2+(y-ay)**2
-                    if x==233 or y==233:score-=1250
-                    options.append((score,rect))
-        if options:
-            rect=min(options)[1];slots[key]=rect;used.append(rect)
-    assert len(slots)>=(1 if g>=12 else 2),(g,j,slots)
-    return used[:2],used[2] if dial else None,slots
-
 from functools import lru_cache
 
 @lru_cache(None)
@@ -206,17 +109,16 @@ def glyph(text,w,h,color,style='Heavy'):
     out.alpha_composite(im,((w-width)//2,(h-height)//2))
     return out
 
-def make(g,j):
-    boxes,dial,slots=plan(g,j)
-    name=f'Arc{g+1:02}{j+1}'
-    ink='#080c11'
-    accent=['#d5fa63','#ff9354','#83cbff','#ff809a','#5ce1c2','#f1cd83','#b9acff','#ff8045','#ceff85','#88d3ff','#ffafac','#65e8c7','#dbba80','#ebebe8','#764424'][g]
-    white='#f4f3ec'
-    slate='#1d2530'
-    if g==12:ink,slate='#081727','#122738'
-    if g==13:ink,slate='#000000','#000000'
-    if g==14:ink,slate,white='#f3ead5','#fff9ec','#242629'
-    bg=Image.new('RGBA',(466,466),ink)
+NAMES=["Porto","Alba","Vienna","Onyx","Linden","Siena","Pilot","Reef","Rally","Field","Mariner","Velo","Quartz","Neon","Flip","Tube","Grid","Terminal","Cabin","Apex","Orbit","Dusk","Polar","Metro"]
+def make(i):
+    name=NAMES[i]
+    dark='#090b0e'
+    light='#f4eddc'
+    base,ink,gold=[('#10283b',light,'#f1ba72'),('#f5edda','#141c36','#a43629'),('#eedbb4','#452610','#7f532a'),('#08090a','#f7cc85','#eed9ac'),('#dfe3dd','#172b2f','#bf431f'),('#601e26',light,'#e1cbc0'),
+        ('#131619',light,'#ffb438'),('#01463e','#eaffea','#f6a836'),('#d7d5c9','#111723','#c52822'),('#292e22','#eee1c4','#ed8831'),('#102d56',light,'#72dcf0'),('#16191d',light,'#ffc21c'),
+        ('#a7b493','#17281d','#394530'),(dark,'#a8fcea','#fe4778'),('#221b18',light,'#ffad5c'),('#120b08','#ff9d4c','#ca5626'),('#13151c','#ffe248','#dee1fc'),('#041711','#78ffbf','#42c990'),
+        ('#101820',light,'#ffc12e'),('#151119',light,'#ff5545'),('#0a0c1a',light,'#9b95ff'),('#271736',light,'#ffb476'),('#081a25',light,'#6df5cf'),('#1222ad',light,'#d0ff36')][i]
+    bg=Image.new('RGBA',(466,466),base)
     draw=ImageDraw.Draw(bg)
     top=ET.Element('watchface')
     groups={key:ET.SubElement(top,'element',label=key,is_support_option='false',res_preview='') for key in ('background','date','widget','time')}
@@ -229,13 +131,6 @@ def make(g,j):
         return ET.SubElement(parent,'layer',index=str(len(parent)+1),draw_type=kind,ambient_mode=str(ambient),**attrs)
     def xy(x,y):return str(x)+','+str(y)
     add('background','single_res',res_name='A100_002.png',res_position='0,0')
-    if g==12:
-        for i in range(32,440,8):
-            dy=int((222**2-(i-233)**2)**.5)
-            draw.line((i,233-dy,i,233+dy),fill='#112135')
-    if g==14:
-        for inset in (4,8):
-            draw.ellipse((inset,inset,465-inset,465-inset),outline=accent,width=2)
     paint=[]
     def select(group,typ,x,y,w,h,choices,index,color,ambient=0,style='Heavy'):
         pics=[glyph(str(val),w,h,color,style) for val in choices]
@@ -245,63 +140,196 @@ def make(g,j):
         for index in (0,1):
             t=typ+index
             select('date' if t>=70 else 'time',t,x+index*w,y,w,h,range({59:3,61:6,63:6,70:4}.get(t,10)),int(sample[index]),color,ambient,style)
-    if g==0:
-        cx=(boxes[0][2]+boxes[1][0])//2
-        for dy in (-14,14):
-            cy=geometry(g,j)[0][1]+dy
-            draw.ellipse((cx-4,cy-4,cx+4,cy+4),fill=accent)
-    for k,(x,y,r,b) in enumerate(boxes):
-        shade=white if k==0 else accent
-        if g in (1,4,8,11):
-            draw.rounded_rectangle((x,y,r-1,b-1),radius=17,fill=slate if k==0 else accent)
-            if k:shade=ink
-        if g in (2,3,7):draw.line((x+10,b-1,r-10,b-1),fill=accent,width=2)
-        pair(59+k*2,x+4,y+6,(r-x-8)//2,b-y-12,('10','28')[k],shade,style='Regular' if g==13 else ['Black','Heavy','Bold'][j%3])
-    for key,(x,y,r,b) in slots.items():
-        cx=(x+r)//2
-        if key=='date':
-            draw.rounded_rectangle((x,y,r-1,b-1),radius=10,fill=accent)
-            select('date',52,x+5,y+7,45,22,['PON','UTO','SRI','ČET','PET','SUB','NED'],5,ink)
-            pair(70,x+51,y+4,18,28,'26',ink)
+    def label(t,x,y,size,c=ink,serif=False):
+        ft=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf',size) if serif else font(size)
+        draw.text((x,y),str(t),fill=c,font=ft,anchor='mm')
+    def dot(x,y,r,c,edge=None,w=1):
+        draw.ellipse((x-r,y-r,x+r,y+r),fill=c,outline=edge,width=w)
+    def pt(a,r,x=233,y=233):
+        t=math.radians(a)
+        return round(x+r*math.sin(t)),round(y-r*math.cos(t))
+    def ticks(r,n,length,c,width=1,x=233,y=233):
+        for j in range(n):
+            a=360*j/n
+            draw.line((pt(a,r,x,y),pt(a,r-length,x,y)),fill=c,width=width)
+    def date(x,y,c=ink):
+        pair(70,x-17,y-13,17,26,'26',c)
+    def stat(key,cx,y,color=ink):
+        typ,num={'pulse':(2,'72'),'steps':(0,'8432'),'kcal':(1,'428'),'battery':(9,'86')}[key]
+        label({'battery':'BAT %','pulse':'BPM','steps':'KORACI','kcal':'KCAL'}[key],cx,y-16,12,color)
+        width=15
+        pics=[glyph(str(k),width,27,color) for k in range(10)]
+        names=','.join(resource(im) for im in pics)
+        invalid=resource(glyph('-',width,27,color))
+        add('widget','combined_res',value_type=str(typ),res_name=names,res_invalid=invalid,res_default=invalid,res_sign='',res_align='center',res_position=xy(cx,y-4))
+        for j,ch in enumerate(num):paint.append((0,pics[int(ch)],cx-len(num)*width//2+j*width,y-4))
+    def sub(x,y,key,r=53):
+        dot(x,y,r+3,dark,gold,2)
+        ticks(r,30,4,'#aaa59a',1,x,y)
+        stat(key,x,y,light)
+    def digital(x,y,w,h,c=ink,style='Black'):
+        pair(59,x-2*w-10,y-h//2,w,h,'10',c,style=style)
+        pair(61,x+10,y-h//2,w,h,'08',c,style=style)
+        for z in (-1,1):dot(x,y+z*h//6,max(2,w//12),c)
+    if i<12:
+        if i in (0,3,5,7,10):
+            import PIL.ImageColor as colors
+            rgb=colors.getrgb(base)
+            for a in range(1440):
+                k=.82+.4*math.cos(math.radians(a/2+40))+.045*(a%3)
+                draw.line(((233,233),pt(a/4,228)),fill=tuple(min(255,int(n*k+4)) for n in rgb))
+        if i in (7,8,10,11):
+            dot(233,233,231,None,dark,37)
+            ticks(228,60,6,light,2)
+            for n in range(0,60,5):
+                label(f'{n:02}',*pt(6*n,209),16,gold if n%15==0 else light)
+            if i==7:draw.arc((3,3,463,463),270,355,fill=gold,width=5)
+        r=189 if i in (7,8,10,11) else 222
+        dot(233,233,r+2,None,gold,2)
+        if i!=3:ticks(r-3,60,7,ink,2)
+        if i in (0,3,5,8,10):
+            ticks(r-5,12,30,ink,9)
+            ticks(r-6,12,25,gold,3)
+        elif i==7:
+            for j in range(12):
+                x,y=pt(j*30,161)
+                if j%3:dot(x,y,9,ink)
+                else:draw.line((pt(j*30,178),pt(j*30,145)),fill=ink,width=14)
         else:
-            title={'pulse':'PULS','battery':'BAT %','steps':'KORACI','kcal':'KCAL','seconds':'SEK'}[key]
-            draw.text((cx,y+9),title,fill=accent,font=font(13),anchor='mm')
-            if key=='seconds':
-                pair(63,cx-20,y+20,20,34,'36',white)
+            for n in range(1,13):
+                if i==4 and n%3:continue
+                if i==6 and n==12:
+                    draw.polygon([(233,30),(219,55),(247,55)],fill=ink);continue
+                t=['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'][n-1] if i==2 else n
+                label(t,*pt(n*30,r-39),25 if i==2 else 32,ink,i in (1,2))
+                if i==9:label(n+12,*pt(n*30,145),14,gold)
+        if i in (1,2):dot(233,233,154,None,gold)
+        label('W A T C H E R',233,125 if i!=9 else 135,14,ink,i in (1,2))
+        if i in (5,8,11):
+            sub(132,233,'pulse',46);sub(334,233,'battery',46)
+            if i==5:sub(233,330,'steps',50)
+            elif i==8:date(233,333)
+            else:digital(233,328,28,44,gold)
+        elif i==10:
+            digital(233,319,29,46)
+            stat('battery',233,163)
+        elif i==6:stat('steps',233,323)
+        elif i==4:label('•',233,336,32,gold)
+        else:
+            x,y=[(364,233),(233,344),(233,327),(368,233),(0,0),(0,0),(0,0),(342,233),(0,0),(233,327)][i]
+            draw.rectangle((x-21,y-16,x+21,y+16),fill=dark,outline=gold)
+            date(x,y,light)
+        for typ,reach,w,c,a in [(150,r*55//100,9,ink,304),(153,r*82//100,6,ink,48),(154,r-14,1,gold if i not in (0,5,8) else '#ff5037',216)]:
+            if i in (1,2,3,4):w=max(1,w//2)
+            hand=Image.new('RGBA',(26,reach+34))
+            pen=ImageDraw.Draw(hand)
+            pen.polygon([(13,0),(13+w,22),(13+w,reach+12),(13-w,reach+12),(13-w,22)],fill=c,outline=dark if w>4 else c)
+            if w>4:pen.line((13,23,13,reach-24),fill=base,width=3)
+            if typ==154:
+                pen.line((13,reach,13,reach+31),fill=c,width=3)
+                pen.ellipse((7,reach-6,19,reach+6),fill=c)
+            add('time','hand_res',value_type=str(typ),res_left=resource(hand),rotate_start_angel='0',rotate_end_angel='360',rotate_point_hand=xy(13,reach),rotate_rect=xy(233-reach,233-reach)+','+xy(2*reach,2*reach))
+            sweep=Image.new('RGBA',(466,466))
+            sweep.alpha_composite(hand,(220,233-reach))
+            paint.append((0,sweep.rotate(-a,resample=Image.Resampling.BICUBIC),0,0))
+    elif i in (12,13,16):
+        if i==12:
+            dot(233,233,232,None,dark,31)
+            draw.rectangle((50,160,416,288),outline=ink,width=4)
+            label('W A T C H E R    •    Q U A R T Z',233,92,16)
+            date(233,132)
+        if i==13:
+            for j in range(3):draw.arc((16+j*12,)*2+(450-j*12,)*2,195+j*40,345+j*40,fill=[ink,gold,'#e7ff83'][j],width=7)
+            label('N E O N',233,119,20)
+        if i==16:
+            for x in range(25,450,12):
+                for y in range(25,450,12):dot(x,y,1,'#49464d')
+            label('M A T R I X',233,106,16,gold)
+        for k,t in enumerate((59,60,61,62)):
+            x=[72,149,247,324][k]
+            pics=[]
+            for n in range(3 if k==0 else 6 if k==2 else 10):
+                pic=Image.new('RGBA',(70,112))
+                p=ImageDraw.Draw(pic)
+                for j,(x1,y1,x2,y2) in enumerate([(10,6,60,6),(62,9,62,52),(62,60,62,102),(10,105,60,105),(7,60,7,102),(7,9,7,52),(10,56,60,56)]):
+                    if 'abcdefg'[j] not in ['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'][n]:continue
+                    if i==16:
+                        for u in range(7):p.ellipse((x1+(x2-x1)*u//6-3,y1+(y2-y1)*u//6-3,x1+(x2-x1)*u//6+3,y1+(y2-y1)*u//6+3),fill=ink)
+                    else:p.line((x1,y1,x2,y2),fill=ink if k<2 or i==12 else gold,width=10)
+                pics.append(pic)
+            add('time','selected_res',value_type=str(t),res_name=','.join(resource(im) for im in pics),res_position=xy(x,169))
+            paint.append((0,pics[int('1008'[k])],x,169))
+        for y in (203,246):dot(233,y,6,ink)
+        stat('steps',166,336);stat('battery',300,336)
+    elif i==14:
+        label('S P L I T    /    F L A P',233,92,16,gold)
+        for k,x in enumerate((59,144,242,327)):
+            draw.rounded_rectangle((x,151,x+80,304),12,fill='#483c37')
+            draw.line((x,227,x+80,227),fill=dark,width=4)
+        pair(59,60,164,85,128,'10',ink)
+        pair(61,242,164,85,128,'08',ink)
+        date(233,358)
+    elif i==15:
+        for x in (100,188,276,364):
+            for r,c in [(42,'#442311'),(38,'#773512'),(35,'#22120d')]:
+                draw.rounded_rectangle((x-r,218-r-50,x+r,218+r+50),r,fill=c)
+            draw.line((x-29,184,x-29,247),fill=gold,width=2)
+            dot(x,327,5,gold)
+        pair(59,56,161,88,116,'10',ink,style='Regular')
+        pair(61,232,161,88,116,'08',ink,style='Regular')
+        label('V A C U U M',233,88,15,gold)
+        pair(63,209,352,24,36,'36',ink)
+    elif i==17:
+        for y in range(20,448,5):draw.line((0,y,466,y),fill='#0e2e21')
+        label('> LOCAL_TIME',210,87,18)
+        pair(59,90,116,73,109,'10',ink)
+        pair(61,90,230,73,109,'08',gold)
+        draw.line((255,118,255,339),fill=ink,width=2)
+        stat('battery',322,160);stat('pulse',322,233);stat('steps',322,306)
+        draw.rectangle((150,367,315,375),fill=gold)
+    elif i==18:
+        dot(233,233,225,None,gold,7);ticks(213,60,11,gold,2)
+        for x,y in [(153,153),(313,153),(153,313),(313,313)]:
+            draw.rounded_rectangle((x-77,y-77,x+77,y+77),52,fill='#374453',outline='#91a0b1',width=2)
+        pair(59,100,105,53,95,'10',gold);pair(61,260,105,53,95,'08',ink)
+        sub(153,313,'pulse',61);sub(313,313,'steps',61)
+    elif i==19:
+        for j in range(42):
+            draw.line((pt(-115+j*5.5,220),pt(-115+j*5.5,199-j%4*3)),fill=gold if j>31 else ink,width=5)
+        label('A P E X',233,104,17,gold)
+        digital(233,211,77,124)
+        stat('pulse',155,327,gold);stat('kcal',310,327)
+    elif i in (20,21,22):
+        import random
+        rng=random.Random(i)
+        for n in range(150):dot(rng.randrange(466),rng.randrange(466),rng.choice([0,1]),ink)
+        if i==20:
+            for r in (148,176,208):dot(233,233,r,None,'#48446d')
+            for a,r in [(330,148),(56,176),(158,208)]:dot(*pt(a,r),10,gold)
+            dot(233,233,122,'#1b1740',gold,2)
+            digital(233,228,48,68)
+            date(233,300)
+        else:
+            if i==21:
+                dot(232,267,94,gold)
+                for y in range(240,360,10):draw.line((139,y,326,y),fill=base,width=4)
             else:
-                typ,num={'pulse':(2,'72'),'steps':(0,'8432'),'kcal':(1,'428'),'battery':(9,'86')}[key]
-                width=17 if key!='steps' else 16
-                pics=[glyph(str(i),width,30,white) for i in range(10)]
-                names=','.join(resource(im) for im in pics)
-                invalid=resource(glyph('-',width,30,white))
-                add('widget','combined_res',value_type=str(typ),res_name=names,res_invalid=invalid,res_default=invalid,res_sign='',res_align='center',res_position=xy(cx,y+22))
-                for i,numchar in enumerate(num):paint.append((0,pics[int(numchar)],cx-len(num)*width//2+i*width,y+22))
-    if dial:
-        x,y,r,b=dial
-        radius=(r-x)//2
-        cx,cy=x+radius,y+radius
-        draw.ellipse((x,y,x+2*radius,y+2*radius),fill=slate,outline=accent if g>=12 else '#434e5e',width=2)
-        def point(angle,length):
-            theta=math.radians(angle)
-            return round(cx+length*math.sin(theta)),round(cy-length*math.cos(theta))
-        if g==14:
-            for n,label in enumerate(('XII','III','VI','IX')):
-                draw.text(point(n*90,radius-20),label,anchor='mm',font=font(max(10,radius//6)),fill=white)
-        for t in range(60):
-            if g==13 and t%15:continue
-            draw.line((point(t*6,radius-4),point(t*6,radius-(11 if t%5==0 else 6))),fill=accent if t%5==0 else '#657185',width=3 if t%5==0 else 1)
-        for typ,scale,color,width,angle in [(150,.50,white,6,314),(153,.79,accent,4,168),(154,.84,'#ff6165',2,216)]:
-            reach=int(radius*scale)
-            hand=Image.new('RGBA',(12,reach+9))
-            ImageDraw.Draw(hand).line((6,1,6,reach+6),fill=color,width=width)
-            add('time','hand_res',value_type=str(typ),res_left=resource(hand),rotate_start_angel='0',rotate_end_angel='360',rotate_point_hand=xy(6,reach),rotate_rect=xy(cx-reach,cy-reach)+','+xy(2*reach,2*reach))
-            sweep=Image.new('RGBA',(2*radius,2*radius))
-            sweep.alpha_composite(hand,(radius-6,radius-reach))
-            paint.append((0,sweep.rotate(-angle,resample=Image.Resampling.BICUBIC),x,y))
+                for x in range(466):
+                    y=math.sin(x/47)*30+250
+                    draw.line((x,y-52,x,y+34),fill=('#176867','#218883','#24a78c')[x//40%3])
+            for j,c in enumerate(['#553e68','#332445','#110e1f'] if i==21 else ['#29536c','#19334c','#091421']):
+                draw.polygon([(0,466)]+[(x,rng.randint(218,314)+j*41) for x in range(0,500,43)]+[(466,466)],fill=c)
+            digital(233,131,55,80)
+            stat('steps' if i==21 else 'battery',233,388)
+    else:
+        draw.polygon([(0,0),(466,0),(466,129),(0,319)],fill=gold)
+        pair(59,94,58,98,142,'10',base)
+        pair(61,169,252,95,137,'08',ink)
+        date(107,322)
     black=Image.new("RGBA",(466,466),'black')
     for y in (222,244):ImageDraw.Draw(black).ellipse((230,y-3,236,y+3),fill='#868686')
     add('background','single_res',1,res_name=resource(black),res_position='0,0')
-    for k in range(2):pair(59+k*2,133+k*109,202,45,62,('10','28')[k],'#868686',1,'Regular')
+    for k in range(2):pair(59+k*2,133+k*109,202,45,62,('10','08')[k],'#868686',1,'Regular')
     for group in groups.values():
         if not len(group):top.remove(group)
     cover=bg.copy()
@@ -313,10 +341,10 @@ def make(g,j):
     layers[0]=layers[0].convert('RGB').quantize(colors=32,dither=Image.Dither.NONE).convert('RGBA')
     return name,top,layers,cover,aod
 
-def build(g,j):
-    name,top,layers,cover,aod=make(g,j)
-    (root/(name+'.jpg')).write_bytes(serialize(cover.convert('RGB').resize((144,144),Image.Resampling.LANCZOS),'JPEG'))
-    title=name if g<12 else ('Business','Minimal','Classic')[g-12]+f'{j+1:02}'
+def build(i):
+    name,top,layers,cover,aod=make(i)
+    title=name
+    (root/(name+'.jpg')).write_bytes(serialize(cover.convert('RGB').resize((160,160),Image.Resampling.LANCZOS),'JPEG'))
     header=layout(top,title)
     table=bytearray()
     data=bytearray.fromhex('5555555501000001')
@@ -335,7 +363,7 @@ def build(g,j):
     hashes=','.join(sha256(d).hexdigest().upper() for d in (desc,body)).encode()
     thumb=serialize(layers[0].convert('RGB'),'JPEG')
     result=archive({'description.xml':desc,'com.huawei.watchface':body,'hashCode':hashes,
-        'preview/icon_small.jpg':thumb,'preview/cover.jpg':thumb,
+        'preview/icon_small.jpg':thumb,'preview/cover.jpg':serialize(cover.convert('RGB'),'JPEG'),
         'preview/aod.jpg':serialize(aod.convert('RGB'),'JPEG')})
     assert len(result)<2097152
     z=unpack(result)
@@ -353,23 +381,19 @@ def build(g,j):
         for field in ('res_name','res_left','res_default','res_invalid'):
             if field in layer.attrib:
                 for asset in layer.get(field).split(','):assert 'watchface/res/'+asset in inner
-    # Ignore all styling, resources, names and the AOD. Count only live coordinates.
-    key=tuple(sorted((v.get('value_type'),v.get('res_position',v.get('rotate_rect'))) for v in config.iter('layer')
-              if v.get('value_type') and v.get('ambient_mode')=='0'))
-    assert key not in layouts
-    layouts.add(key)
-    if g<12:times.add(tuple(pair for pair in key if pair[0] in ('59','60','61','62')))
-    return name+'.hwt',result
+    assert {59,60,61,62} <= {int(v.get("value_type","-1")) for v in config.iter("layer") if v.get("ambient_mode")=="1"}
+    (root/(name+'.hwt')).write_bytes(result)
+    return sha256(binary).digest()
+assert len({build(i) for i in range(24)})==24
+print("Verified 24 HWT files")
 
-layouts=set()
-times=set()
-for g in range(12,15):
-    for j in range(10):plan(g,j)
-for group in [12,13,14,*range(12)]:
-    payload=archive(dict(build(group,n) for n in range(9 if group<12 else 10)))
-    output=root/f'Arc{group+1:02}.xz'
-    output.write_bytes(lzma.compress(payload,preset=3))
-    assert lzma.decompress(output.read_bytes())==payload
-assert len(layouts)==138 and len(times)==108
-print("RESULT",len(layouts),"layouts;",len(times),"unique hour/minute positions",sum(p.stat().st_size for p in root.glob('Arc*')))
-
+sheet=Image.new("RGB",(1440,1920),"#0a0c11")
+mask=Image.new("L",(300,300))
+ImageDraw.Draw(mask).ellipse((0,0,299,299),fill=255)
+for j,name in enumerate(NAMES):
+    cover=unpack((root/(name+".hwt")).read_bytes())['preview/cover.jpg']
+    x,y=j%4*360,j//4*320
+    sheet.paste(Image.open(BytesIO(cover)).resize((270,270),Image.Resampling.LANCZOS),(x+45,y+5),mask.resize((270,270)))
+    ImageDraw.Draw(sheet).text((x+180,y+295),name,font=font(22),anchor="mm",fill="white")
+sheet.save("Studio.jpg",quality=94)
+Path("Studio-HWT.zip").write_bytes(archive({name+".hwt":(root/(name+".hwt")).read_bytes() for name in NAMES}))
