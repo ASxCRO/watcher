@@ -603,6 +603,10 @@ public class Home extends androidx.activity.ComponentActivity {
         }else{
             text(body,"Sustav",32,WHITE);
             section(body,"VEZA I BATERIJA");
+            GBDevice companion=watch();
+            boolean tracking=companion!=null&&WatcherCore.active(this,companion.getAddress());
+            action(body,tracking?"Android prati sat   ✓":"Uključi praćenje sata",!tracking,()->WatcherCore.setup(this,companion,false));
+            action(body,"Dijagnostika veze",false,()->WatcherCore.history(this));
             boolean keep=LinkGuard.enabled();
             action(body,keep?"Automatska obnova veze   ✓":"Uključi automatsku obnovu",!keep,()->{
                 GBApplication.getPrefs().getPreferences().edit()
@@ -633,8 +637,8 @@ public class Home extends androidx.activity.ComponentActivity {
                 if(c.getAlarmSlotCount(d)>0)action(body,"Alarmi",false,()->launch(ConfigureAlarms.class,d));
                 action(body,"Sve postavke sata",false,()->DeviceSettingsActivity.start(this,d));
             }
-            section(body,"WATCHER   /   1.0.8");
-            text(body,"Watcher 1.0.8   ·   AGPLv3   ·   Gadgetbridge",13,MUTED);
+            section(body,"WATCHER   /   2.0.0");
+            text(body,"Watcher 2.0.0   ·   AGPLv3   ·   Gadgetbridge",13,MUTED);
         }
         gap(body,24);
         LinearLayout nav=group(null,!wide);nav.setBackground(shape(CARD,24));
@@ -676,7 +680,16 @@ public class Home extends androidx.activity.ComponentActivity {
         faceIndex=getSharedPreferences("studio",0).getInt("preview",0);
     }
     protected void onSaveInstanceState(Bundle b){rememberOffset();b.putIntArray("offsets",offsets);b.putInt("page",page);super.onSaveInstanceState(b);}
-    protected void onResume(){super.onResume();LinkGuard.restore(this);render();}
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request==WatcherCore.REQUEST&&result==RESULT_OK)WatcherCore.finishSetup(this);
+    }
+    protected void onResume(){
+        super.onResume();
+        WatcherCore.refresh(this);
+        LinkGuard.restore(this);
+        render();
+    }
     protected void onPause(){rememberOffset();timer.removeCallbacks(tick);super.onPause();}
     protected void onDestroy(){worker.shutdownNow();timer.removeCallbacksAndMessages(null);super.onDestroy();}
 }
