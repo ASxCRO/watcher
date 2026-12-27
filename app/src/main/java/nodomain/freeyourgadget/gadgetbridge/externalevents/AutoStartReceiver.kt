@@ -43,9 +43,14 @@ class AutoStartReceiver : BroadcastReceiver() {
 
         LOG.info("Boot or reinstall completed, starting Gadgetbridge")
 
-        if (GBApplication.getPrefs().getBoolean(GBPrefs.AUTO_CONNECT_BLUETOOTH, false)) {
+        if (GBApplication.getPrefs().getBoolean(GBPrefs.AUTO_CONNECT_BLUETOOTH, true) &&
+            io.github.asxcro.watcher.LinkGuard.allowed(context)) {
             LOG.info("Auto-connect is enabled, attempting to connect")
-            GBApplication.deviceService().connect()
+            try {
+                GBApplication.deviceService().connect()
+            } catch (e: RuntimeException) {
+                LOG.warn("Cannot restore device service yet", e)
+            }
         } else {
             LOG.info("Not connecting, auto-connect is disabled")
         }
