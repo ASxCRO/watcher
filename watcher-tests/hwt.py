@@ -7,7 +7,7 @@ from PIL import Image,ImageChops
 from itertools import combinations
 from datetime import datetime
 
-VALUES={0:[0,9,99,999,9999,10000,23456,99999],1:[0,9999],2:[45,72,105,180,220],9:[0,1,9,10,99,100]}
+VALUES={0:[0,9,99,999,9999,10000,23456,99999],2:[45,72,105,180,220],9:[0,1,9,10,99,100]}
 COUNTS={59:3,60:10,61:6,62:10,63:6,64:10,70:4,71:10}
 def check(ok,*reason):
     if not ok: raise ValueError(reason)
@@ -69,6 +69,56 @@ def validate(doc,assets):
     for group in masks.values():
         for (t,a),(u,b) in combinations(group,2):
             check(not ImageChops.multiply(a,b).getbbox(),'collision',t,u)
+def fields(buf):
+    # Independent decoder for varints and nested messages in this subset.
+    it=iter(buf)
+    def integer(first):
+        value=first&127
+        shift=7
+        while first&128:
+            check(shift<64,'varint')
+            first=next(it)
+            value|=(first&127)<<shift
+            shift+=7
+        return value
+    out={}
+    for first in it:
+        tag=integer(first)
+        check(tag>>3 and (tag&7) in (0,2),'wire')
+        n=integer(next(it))
+        if tag&7:
+            check(n<=len(buf),'size')
+            n=bytes(next(it) for _ in range(n))
+        out.setdefault(tag>>3,[]).append(n)
+    return out
+
+def bindings(blob,doc):
+    length=int.from_bytes(blob[2:4],'little')
+    header=fields(blob[16:16+length])
+    actual=[]
+    for element in header[1]:
+        el=fields(element)
+        if el[1]!=[3]:continue
+        check(5 not in el,'ungrouped widget')
+        for idx,raw in enumerate(el[8]):
+            slot=fields(raw)
+            check(slot[1]==[idx] and len(slot[6])==1,'slot')
+            layer=fields(slot[6][0])
+            check(layer[2]==[3],'draw type')
+            data=fields(layer[6][0])
+            typ=data[5][0]
+            check(slot[8]==[{0:10,2:11,9:17}[typ]],'source')
+            check(data[4]==[1] and data[13]==[0],'position')
+            pos=fields(data[3][0])
+            actual.append((typ,(pos[1][0],pos[2][0]),data[1],data[2]))
+    expected=[]
+    for l in doc.iter('layer'):
+        if l.get('draw_type')=='combined_res':
+            refs=lambda key:[x[5:8].encode() for x in l.get(key).split(',')]
+            expected.append((int(l.get('value_type')),tuple(map(int,l.get('res_position').split(','))),refs('res_name'),refs('res_default')))
+    check(actual==expected,'binary sources',actual,expected)
+    return {entry[0] for entry in actual}
+sources=set()
 with ZipFile('Studio-HWT.zip') as archive:
     check(len(set(archive.namelist()))==24,'collection')
     for face in archive.namelist():
@@ -81,10 +131,12 @@ with ZipFile('Studio-HWT.zip') as archive:
         check(inner['watchface/watch_face_info.xml']==desc,'metadata')
         xml=inner['watchface/watch_face_config.xml']
         validate(ET.fromstring(xml),inner)
+        sources.update(bindings(inner['watchface.bin'],ET.fromstring(xml)))
         for key,value in [('res_name','missing.png'),('res_position','999,999'),('value_type','999')]:
             doc=ET.fromstring(xml)
             next(l for l in doc.iter('layer') if l.get('draw_type')=='selected_res').set(key,value)
             try:validate(doc,inner)
             except (KeyError,ValueError):continue
             raise AssertionError(key)
+check(sources=={0,2,9},'missing source')
 print('Verified 24 packages and 72 malformed variants')
