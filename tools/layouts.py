@@ -109,14 +109,17 @@ def glyph(text,w,h,color,style='Heavy'):
     out.alpha_composite(im,((w-width)//2,(h-height)//2))
     return out
 
-NAMES=["Porto","Alba","Vienna","Onyx","Linden","Siena","Pilot","Reef","Rally","Field","Mariner","Velo","Quartz","Neon","Flip","Tube","Grid","Terminal","Cabin","Apex","Orbit","Dusk","Polar","Metro"]
+NAMES=["W301","W302","W303","W304","W305","W306","W307","W308","W309","W310","W311","W312","W313","W314","W315","W316","W317","W318","W319","W320","W321","W322","W323","W324"]
+LABELS=["Titanium Minimal","Silver Horizon","Carbon Precision","Midnight Steel","Apex Runner","Endurance","Velocity","Summit","Grid","Pulse","Mono","Terminal","Black Ops","Ranger","Expedition","Night Vision","Heritage","Executive","Metropolitan","Chronograph","Orbit","Eclipse","Liquid Time","Solar"]
+CONCEPT=[4,0,3,10,19,18,11,22,16,13,14,17,6,9,7,12,2,1,8,5,20,15,23,21]
 def make(i):
     name=NAMES[i]
+    i=CONCEPT[i]
     dark='#090b0e'
     light='#f4eddc'
     base,ink,gold=[('#10283b',light,'#f1ba72'),('#f5edda','#141c36','#a43629'),('#eedbb4','#452610','#7f532a'),('#08090a','#f7cc85','#eed9ac'),('#dfe3dd','#172b2f','#bf431f'),('#601e26',light,'#e1cbc0'),
         ('#131619',light,'#ffb438'),('#01463e','#eaffea','#f6a836'),('#d7d5c9','#111723','#c52822'),('#292e22','#eee1c4','#ed8831'),('#102d56',light,'#72dcf0'),('#16191d',light,'#ffc21c'),
-        ('#a7b493','#17281d','#394530'),(dark,'#a8fcea','#fe4778'),('#221b18',light,'#ffad5c'),('#120b08','#ff9d4c','#ca5626'),('#13151c','#ffe248','#dee1fc'),('#041711','#78ffbf','#42c990'),
+        ('#061608','#a4ff75','#75c57f'),(dark,'#a8fcea','#fe4778'),('#101113',light,'#979da1'),('#120b08','#ff9d4c','#ca5626'),('#13151c','#ffe248','#dee1fc'),('#041711','#78ffbf','#42c990'),
         ('#101820',light,'#ffc12e'),('#151119',light,'#ff5545'),('#0a0c1a',light,'#9b95ff'),('#271736',light,'#ffb476'),('#081a25',light,'#6df5cf'),('#1222ad',light,'#d0ff36')][i]
     bg=Image.new('RGBA',(466,466),base)
     draw=ImageDraw.Draw(bg)
@@ -171,13 +174,22 @@ def make(i):
         pair(59,x-2*w-10,y-h//2,w,h,'10',c,style=style)
         pair(61,x+10,y-h//2,w,h,'08',c,style=style)
         for z in (-1,1):dot(x,y+z*h//6,max(2,w//12),c)
+    if i==13:draw.line([(160,327),(210,327),(224,301),(238,357),(251,319),(263,327),(306,327)],fill=gold,width=4)
+    if i==4:dot(233,233,229,'#bfc5cb')
+    if i==3:
+        for y in range(10,458,8):
+            for x in range(0,456,12):draw.rectangle((x+y%16,y,x+y%16+6,y+3),fill='#1d2023')
     if i<12:
-        if i in (0,3,5,7,10):
+        if i in (0,5,7,10):
             import PIL.ImageColor as colors
             rgb=colors.getrgb(base)
             for a in range(1440):
                 k=.82+.4*math.cos(math.radians(a/2+40))+.045*(a%3)
                 draw.line(((233,233),pt(a/4,228)),fill=tuple(min(255,int(n*k+4)) for n in rgb))
+        if i==0:
+            for y in range(255,370,9):
+                half=int((160**2-(y-233)**2)**.5)
+                draw.line((233-half,y,233+half,y),fill='#536e80')
         if i in (7,8,10,11):
             dot(233,233,231,None,dark,37)
             ticks(228,60,6,light,2)
@@ -236,11 +248,11 @@ def make(i):
         if i==12:
             dot(233,233,232,None,dark,31)
             draw.rectangle((50,160,416,288),outline=ink,width=4)
-            label('W A T C H E R    •    Q U A R T Z',233,92,16)
+            label('W A T C H E R    •    N I G H T',233,92,16)
             date(233,132)
         if i==13:
             for j in range(3):draw.arc((16+j*12,)*2+(450-j*12,)*2,195+j*40,345+j*40,fill=[ink,gold,'#e7ff83'][j],width=7)
-            label('N E O N',233,119,20)
+            label('P U L S E',233,119,20)
         if i==16:
             for x in range(25,450,12):
                 for y in range(25,450,12):dot(x,y,1,'#49464d')
@@ -262,9 +274,9 @@ def make(i):
         for y in (203,246):dot(233,y,6,ink)
         stat('steps',166,336);stat('battery',300,336)
     elif i==14:
-        label('S P L I T    /    F L A P',233,92,16,gold)
+        label('M O N O',233,92,16,gold)
         for k,x in enumerate((59,144,242,327)):
-            draw.rounded_rectangle((x,151,x+80,304),12,fill='#483c37')
+            draw.rounded_rectangle((x,151,x+80,304),12,fill='#25272a')
             draw.line((x,227,x+80,227),fill=dark,width=4)
         pair(59,60,164,85,128,'10',ink)
         pair(61,242,164,85,128,'08',ink)
@@ -277,7 +289,7 @@ def make(i):
             dot(x,327,5,gold)
         pair(59,56,161,88,116,'10',ink,style='Regular')
         pair(61,232,161,88,116,'08',ink,style='Regular')
-        label('V A C U U M',233,88,15,gold)
+        label('E C L I P S E',233,88,15,gold)
         pair(63,209,352,24,36,'36',ink)
     elif i==17:
         for y in range(20,448,5):draw.line((0,y,466,y),fill='#0e2e21')
@@ -322,7 +334,7 @@ def make(i):
             digital(233,131,55,80)
             stat('steps' if i==21 else 'battery',233,388)
     else:
-        draw.polygon([(0,0),(466,0),(466,129),(0,319)],fill=gold)
+        draw.polygon([(0,0),(466,0)]+[(x,235-27*math.sin(x/76)) for x in range(466,-1,-1)],fill=gold)
         pair(59,94,58,98,142,'10',base)
         pair(61,169,252,95,137,'08',ink)
         date(107,322)
@@ -343,7 +355,7 @@ def make(i):
 
 def build(i):
     name,top,layers,cover,aod=make(i)
-    title=name
+    title=LABELS[i].replace(" ","")
     (root/(name+'.jpg')).write_bytes(serialize(cover.convert('RGB').resize((160,160),Image.Resampling.LANCZOS),'JPEG'))
     header=layout(top,title)
     table=bytearray()
@@ -366,6 +378,8 @@ def build(i):
         'preview/icon_small.jpg':thumb,'preview/cover.jpg':serialize(cover.convert('RGB'),'JPEG'),
         'preview/aod.jpg':serialize(aod.convert('RGB'),'JPEG')})
     assert len(result)<2097152
+    assert layers[1].size==(466,466)
+    assert len(header)<65536
     z=unpack(result)
     inner=unpack(z['com.huawei.watchface'])
     binary=inner['watchface.bin']
@@ -394,6 +408,6 @@ for j,name in enumerate(NAMES):
     cover=unpack((root/(name+".hwt")).read_bytes())['preview/cover.jpg']
     x,y=j%4*360,j//4*320
     sheet.paste(Image.open(BytesIO(cover)).resize((270,270),Image.Resampling.LANCZOS),(x+45,y+5),mask.resize((270,270)))
-    ImageDraw.Draw(sheet).text((x+180,y+295),name,font=font(22),anchor="mm",fill="white")
+    ImageDraw.Draw(sheet).text((x+180,y+295),LABELS[j],font=font(22),anchor="mm",fill="white")
 sheet.save("Studio.jpg",quality=94)
 Path("Studio-HWT.zip").write_bytes(archive({name+".hwt":(root/(name+".hwt")).read_bytes() for name in NAMES}))
