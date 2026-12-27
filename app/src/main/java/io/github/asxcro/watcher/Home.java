@@ -603,6 +603,14 @@ public class Home extends androidx.activity.ComponentActivity {
         }else{
             text(body,"Sustav",32,WHITE);
             section(body,"VEZA I BATERIJA");
+            boolean keep=LinkGuard.enabled();
+            action(body,keep?"Automatska obnova veze   ✓":"Uključi automatsku obnovu",!keep,()->{
+                GBApplication.getPrefs().getPreferences().edit()
+                    .putBoolean(nodomain.freeyourgadget.gadgetbridge.util.GBPrefs.AUTO_CONNECT_BLUETOOTH,!keep).apply();
+                LinkGuard.schedule(this);
+                if(!keep)LinkGuard.restore(this);
+                render();
+            });
             boolean free=getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName());
             action(body,free?"Baterija bez ograničenja  ✓":"Dopusti rad u pozadini",!free,()->{if(free)details();else startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,Uri.parse("package:"+getPackageName())));});
             action(body,"Postavke uređaja   ↗",false,this::open);
@@ -625,8 +633,8 @@ public class Home extends androidx.activity.ComponentActivity {
                 if(c.getAlarmSlotCount(d)>0)action(body,"Alarmi",false,()->launch(ConfigureAlarms.class,d));
                 action(body,"Sve postavke sata",false,()->DeviceSettingsActivity.start(this,d));
             }
-            section(body,"WATCHER   /   1.0.5");
-            text(body,"Watcher 1.0.7   ·   AGPLv3   ·   Gadgetbridge",13,MUTED);
+            section(body,"WATCHER   /   1.0.8");
+            text(body,"Watcher 1.0.8   ·   AGPLv3   ·   Gadgetbridge",13,MUTED);
         }
         gap(body,24);
         LinearLayout nav=group(null,!wide);nav.setBackground(shape(CARD,24));
@@ -659,6 +667,7 @@ public class Home extends androidx.activity.ComponentActivity {
     }
     protected void onCreate(Bundle b){
         super.onCreate(b);
+        LinkGuard.schedule(this);
         getOnBackPressedDispatcher().addCallback(this,back);
         if(b!=null){page=b.getInt("page");int[] saved=b.getIntArray("offsets");if(saved!=null)System.arraycopy(saved,0,offsets,0,Math.min(saved.length,offsets.length));}
         arcGroup=getSharedPreferences("studio",0).getInt("series",12);
@@ -667,7 +676,7 @@ public class Home extends androidx.activity.ComponentActivity {
         faceIndex=getSharedPreferences("studio",0).getInt("preview",0);
     }
     protected void onSaveInstanceState(Bundle b){rememberOffset();b.putIntArray("offsets",offsets);b.putInt("page",page);super.onSaveInstanceState(b);}
-    protected void onResume(){super.onResume();render();}
+    protected void onResume(){super.onResume();LinkGuard.restore(this);render();}
     protected void onPause(){rememberOffset();timer.removeCallbacks(tick);super.onPause();}
     protected void onDestroy(){worker.shutdownNow();timer.removeCallbacksAndMessages(null);super.onDestroy();}
 }
