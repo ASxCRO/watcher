@@ -51,3 +51,7 @@ print("Watcher notification access routes verified.")
 
 assert "android.permission.READ_CALL_LOG" in permissions
 assert "CallLog.Calls" not in (java / "io/github/asxcro/watcher/CallerIdentity.java").read_text()
+
+assert 'ControlCenterv2' not in home and 'watcher.RECONNECT' not in home
+assert 'WatcherCore.drive(this,d,true)' in home
+assert 'GBApplication.deviceService(d).connect()' in (java / "io/github/asxcro/watcher/WatcherCore.java").read_text()
