@@ -107,7 +107,7 @@ jobs:
           else
             test -n "$STORE" && test -n "$STORE_PASS" && test -n "$KEY_PASS" && test -n "$ALIAS" || { echo "::error::Nepotpune tajne za potpisivanje"; exit 1; }
             printf %s "$STORE" | base64 -d > "$key"
-            echo "Automatska obnova veze nakon prekida i provjera pozadinske usluge. APK je potpisan ključem projekta Watcher." > notes.txt
+            echo "U postavkama Sustav uključi praćenje sata preko Androida. Dijagnostika veze prikazuje zadnjih 60 događaja. APK je potpisan ključem projekta Watcher." > notes.txt
           fi
           "$tools/apksigner" sign --ks "$key" --ks-key-alias "$ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out Watcher.apk unsigned.apk
           "$tools/apksigner" verify --verbose --print-certs Watcher.apk > signature.txt
