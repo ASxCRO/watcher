@@ -406,6 +406,7 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
         }
 
         startForeground();
+        linkTimer.postDelayed(checkLink,previousProcessFailed?600000L:15000L);
         updateReceiversState();
         if (reconnectViaScan) {
             scanAllDevices();
@@ -446,6 +447,52 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
         }
     }
 
+    private final android.os.Handler linkTimer=new android.os.Handler(android.os.Looper.getMainLooper());
+    private int retrySeconds=15;
+    private final Runnable checkLink=new Runnable(){
+        @Override public void run(){
+            int delay=30;
+            try{
+                if (recoverLinks()){
+                    delay=retrySeconds;
+                    retrySeconds=Math.min(180,retrySeconds*2);
+                } else retrySeconds=15;
+            }catch(RuntimeException e){
+                LOG.warn("Link recovery deferred",e);
+                delay=120;
+            }
+            linkTimer.postDelayed(this,delay*1000L);
+        }
+    };
+
+    private boolean recoverLinks(){
+        if(!hasPrefs() || !io.github.asxcro.watcher.LinkGuard.allowed(this))return false;
+        final GBPrefs prefs=getPrefs();
+        if(!prefs.getBoolean(GBPrefs.AUTO_CONNECT_BLUETOOTH,true))return false;
+        BluetoothAdapter adapter=BluetoothAdapter.getDefaultAdapter();
+        if(adapter==null || !adapter.isEnabled())return false;
+        Set<String> last=prefs.getStringSet(GBPrefs.LAST_DEVICE_ADDRESSES,Collections.emptySet());
+        if(last==null || last.isEmpty())return false;
+        boolean attempted=false;
+        for(GBDevice device:GBApplication.app().getDeviceManager().getDevices()){
+            if(!last.contains(device.getAddress()) || !prefs.getAutoReconnect(device))continue;
+            if(device.getState()!=GBDevice.State.NOT_CONNECTED &&
+               device.getState()!=GBDevice.State.WAITING_FOR_RECONNECT)continue;
+            if(device.isBusy() || !device.getDeviceCoordinator().isConnectable())continue;
+            attempted=true;
+            connectToDevice(device,false);
+        }
+        return attempted;
+    }
+
+    private void pauseLinks(GBDevice target){
+        if(!hasPrefs())return;
+        GBPrefs prefs=getPrefs();
+        Set<String> last=new HashSet<>(prefs.getStringSet(GBPrefs.LAST_DEVICE_ADDRESSES,Collections.emptySet()));
+        if(target==null)last.clear();else last.remove(target.getAddress());
+        prefs.getPreferences().edit().putStringSet(GBPrefs.LAST_DEVICE_ADDRESSES,last).apply();
+    }
+
     private void reconnectAfterRestart() {
         if (previousProcessFailed) {
             LOG.warn("Not reconnecting after restart, the previous process crashed");
@@ -456,7 +503,7 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
             return;
         }
         final GBPrefs prefs = getPrefs();
-        if (!prefs.getBoolean(GBPrefs.AUTO_CONNECT_BLUETOOTH, false)) {
+        if (!prefs.getBoolean(GBPrefs.AUTO_CONNECT_BLUETOOTH, true)) {
             LOG.info("Not reconnecting after restart, auto-connect is disabled");
             return;
         }
@@ -705,6 +752,7 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
 
         LOG.debug("Service startcommand: {}{}", action, targetDevice != null ? " (" + targetDevice.getAddress() + ")" : "");
 
+        if(ACTION_DISCONNECT.equals(action))pauseLinks(targetDevice);
         switch (action) {
             case ACTION_CONNECT:
                 boolean firstTime = intent.getBooleanExtra(EXTRA_CONNECT_FIRST_TIME, false);
@@ -1019,6 +1067,7 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
 
     @Override
     public void onDestroy() {
+        linkTimer.removeCallbacks(checkLink);
         if (hasPrefs()) {
             getPrefs().getPreferences().unregisterOnSharedPreferenceChangeListener(this);
         }
