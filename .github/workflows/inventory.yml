@@ -32,3 +32,5 @@ jobs:
                   if l.get("draw_type")=="combined_res":print("ITEM",l.attrib)
           PY
           bash watcher-tests/check.sh
+          python3 tools/layouts.py
+          python3 watcher-tests/hwt.py
