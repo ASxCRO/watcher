@@ -35,8 +35,7 @@ public final class LinkGuard extends Worker {
         if(last==null||last.isEmpty())return;
         for(var device:GBApplication.app().getDeviceManager().getDevices()){
             if(last.contains(device.getAddress())&&prefs.getAutoReconnect(device)){
-                GBApplication.deviceService().connect();
-                return;
+                WatcherCore.drive(c,device,true);
             }
         }
     }
