@@ -117,7 +117,7 @@ jobs:
           else
             test -n "$STORE" && test -n "$STORE_PASS" && test -n "$KEY_PASS" && test -n "$ALIAS" || { echo "::error::Nepotpune tajne za potpisivanje"; exit 1; }
             printf %s "$STORE" | base64 -d > "$key"
-            echo "Studio donosi 24 nova brojčanika za GT 3 Pro umjesto stare zbirke. APK je potpisan ključem projekta Watcher." > notes.txt
+            echo "Watcher 3.0 · Your watch. Your rules. Razvojno izdanje, potrebna potvrda na satu. APK je potpisan ključem projekta Watcher." > notes.txt
           fi
           "$tools/apksigner" sign --ks "$key" --ks-key-alias "$ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out Watcher.apk unsigned.apk
           "$tools/apksigner" verify --verbose --print-certs Watcher.apk > signature.txt
