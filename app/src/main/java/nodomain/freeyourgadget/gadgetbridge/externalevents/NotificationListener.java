@@ -586,7 +586,7 @@ public class NotificationListener extends NotificationListenerService {
                 notificationSpec.getAttachedActions().add(wearableAction);
                 wearableAction.setHandle(((long) notificationSpec.getId() << 4) + notificationSpec.getAttachedActions().size());
                 mActionLookup.add((int) wearableAction.getHandle(), new NotificationAction(act.getActionIntent(), remoteInput));
-                LOG.debug("Found wearable action {}: {} - {}  {}", notificationSpec.getAttachedActions().size(), (int) wearableAction.getHandle(), act.getTitle(), sbn.getTag());
+
                 hasWearableActions = true;
             }
         }
@@ -614,7 +614,7 @@ public class NotificationListener extends NotificationListenerService {
                 notificationSpec.getAttachedActions().add(customAction);
                 customAction.setHandle(((long) notificationSpec.getId() << 4) + notificationSpec.getAttachedActions().size());
                 mActionLookup.add((int) customAction.getHandle(), new NotificationAction(act.actionIntent, remoteInput));
-                LOG.info("Found custom action {}: {} - {}", notificationSpec.getAttachedActions().size(), (int) customAction.getHandle(), act.title);
+
             }
         }
 
@@ -651,6 +651,7 @@ public class NotificationListener extends NotificationListenerService {
         // NOTE for future developers: this call goes to implementations of DeviceService.onNotification(NotificationSpec), like in GBDeviceService
         // this does NOT directly go to implementations of DeviceSupport.onNotification(NotificationSpec)!
         GBApplication.deviceService().onNotification(notificationSpec);
+        io.github.asxcro.watcher.Health.count(this,"sent");
     }
 
     static boolean isOutsideNotificationTimes(final LocalTime now, final LocalTime start, final LocalTime end) {
@@ -704,7 +705,7 @@ public class NotificationListener extends NotificationListenerService {
         boolean callStarted = false;
         if (noti.actions != null && noti.actions.length > 0) {
             for (Notification.Action action : noti.actions) {
-                LOG.info("Found call action: {}", action.title);
+
             }
             if (noti.actions.length == 1) {
                 if (mLastCallCommand == CallSpec.CALL_INCOMING) {
@@ -994,7 +995,7 @@ public class NotificationListener extends NotificationListenerService {
 
     @Override
     public void onNotificationRemoved(StatusBarNotification sbn) {
-        sbn = io.github.asxcro.watcher.Privacy.forward(this, sbn);
+        sbn = io.github.asxcro.watcher.Privacy.removed(this, sbn);
         if (sbn == null) return;
 
         notificationStack.remove(sbn.getPackageName());
