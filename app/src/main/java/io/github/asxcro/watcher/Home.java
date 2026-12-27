@@ -38,7 +38,7 @@ public class Home extends androidx.activity.ComponentActivity {
         ScrollView current=scroll;int position=offsets[page];
         current.post(()->current.scrollTo(0,position));
     }
-    int INK=0xff050607,CARD=0xff191c20,LIME=0xffc6f432,SKY=0xffa8adb4,WHITE=0xfff5f7fa,MUTED=0xff9299a3;
+    int INK=0xff090a0b,CARD=0xff1a1d20,LIME=0xffd4f65a,SKY=0xffa9adb1,WHITE=0xfff3f4f5,MUTED=0xffa2a8ae;
     static final String[] FACES={"W301","W302","W303","W304","W305","W306","W307","W308","W309","W310","W311","W312","W313","W314","W315","W316","W317","W318","W319","W320","W321","W322","W323","W324"};
     static final String[] TITLES={"Titanium Minimal","Silver Horizon","Carbon Precision","Midnight Steel","Apex Runner","Endurance","Velocity","Summit","Grid","Pulse","Mono","Terminal","Black Ops","Ranger","Expedition","Night Vision","Heritage","Executive","Metropolitan","Chronograph","Orbit","Eclipse","Liquid Time","Solar"};
     static final String[] TABS={"Sat","Brojčanici","Poruke","Sustav","Uvidi","Automatizacije"};
@@ -102,7 +102,9 @@ public class Home extends androidx.activity.ComponentActivity {
     final Runnable tick=new Runnable(){
         public void run(){
             GBDevice d=watch();
+            int previousBattery=levelDial;boolean previousOnline=onlineDial;
             boolean online=d!=null&&d.isInitialized();onlineDial=online;levelDial=online?d.getBatteryLevel(0):-1;if(levelDial>100)levelDial=-1;
+            if(currentDial!=null){currentDial.refresh(d);if(previousBattery!=levelDial||previousOnline!=onlineDial)currentDial.invalidate();}
             String phase=d==null?"":d.getState().name();
             LinkEngine.Step step=d==null?LinkEngine.Step.IDLE:WatcherCore.snapshot(Home.this,d);
             if(step==LinkEngine.Step.TIMEOUT)expired=d.getAddress();
@@ -183,7 +185,7 @@ public class Home extends androidx.activity.ComponentActivity {
             }
         });
         Dial(){
-            super(Home.this);setContentDescription("Simulacija "+dialTitle());
+            super(Home.this);currentDial=this;setContentDescription("Simulacija "+dialTitle());
             setOnLongClickListener(v->{editSimulation();return true;});
             worker.execute(()->{
                 try{
@@ -192,47 +194,145 @@ public class Home extends androidx.activity.ComponentActivity {
                 }catch(Exception e){post(()->{failed=true;invalidate();});}
             });
         }
-        @Override public boolean onTouchEvent(MotionEvent e){
-            pinch.onTouchEvent(e);
-            int action=e.getActionMasked();
-            if(action==MotionEvent.ACTION_DOWN){scaling=false;down=e.getX();}
-            float dx=e.getX()-down;
-            if(action==MotionEvent.ACTION_MOVE&&Math.abs(dx)>dp(12)){
-                cancelLongPress();setRotationY(Math.max(-12,Math.min(12,dx/10)));
+        @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused)invalidate();}
+        final Runnable repaint=()->invalidate();
+        final Twin twin=new Twin();
+        DaySeries series;
+        String source="";
+        long refreshAt;
+        boolean busy;
+        TextView caption;
+        PulsePlot plot;
+        android.animation.ValueAnimator drift;
+        final GestureDetector gestures=new GestureDetector(Home.this,new GestureDetector.SimpleOnGestureListener(){
+            public boolean onDown(MotionEvent e){
+                if(drift!=null)drift.cancel();
+                scaling=false;return true;
             }
-            if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
-                animate().rotationY(0).setDuration(220).start();
-                if(action==MotionEvent.ACTION_UP){
-                    if(scaling)return true;
-                    if(Math.abs(dx)>dp(50)){nextFavorite(dx<0?1:-1);return true;}
-                    if(down>getWidth()*.82f){go(3);return true;}
+            public boolean onDoubleTap(MotionEvent e){
+                zoom=1;twin.rotate(0,0);invalidate();return true;
+            }
+            public boolean onSingleTapConfirmed(MotionEvent e){
+                if(isAttachedToWindow()&&!scaling){
+                    if(e.getX()>getWidth()*.82f&&Math.abs(twin.yaw)<15)go(3);
+                    else performClick();
                 }
+                return true;
             }
-            super.onTouchEvent(e);return true;
+            public void onLongPress(MotionEvent e){if(!scaling&&isAttachedToWindow())performLongClick();}
+            public boolean onScroll(MotionEvent a,MotionEvent b,float dx,float dy){
+                if(!scaling){twin.rotate(twin.yaw-dx/dp(1)*.86f,twin.pitch+dy/dp(1)*.55f);invalidate();}
+                return true;
+            }
+            public boolean onFling(MotionEvent a,MotionEvent b,float vx,float vy){
+                if(scaling)return false;
+                float angle=twin.yaw;
+                drift=android.animation.ValueAnimator.ofFloat(angle,angle+Math.max(-80,Math.min(80,vx/dp(1)*.055f)));
+                drift.setDuration(330);drift.setInterpolator(new android.view.animation.DecelerateInterpolator());
+                drift.addUpdateListener(v->{twin.rotate((float)v.getAnimatedValue(),twin.pitch);invalidate();});
+                drift.start();return true;
+            }
+        });
+        @Override public boolean onTouchEvent(MotionEvent e){
+            int action=e.getActionMasked();
+            getParent().requestDisallowInterceptTouchEvent(action!=MotionEvent.ACTION_UP&&action!=MotionEvent.ACTION_CANCEL);
+            pinch.onTouchEvent(e);gestures.onTouchEvent(e);return true;
         }
-        void disc(Canvas c,int r,int color){paint.setColor(color);c.drawCircle(0,0,r,paint);}
+        @Override protected void onDetachedFromWindow(){
+            if(drift!=null)drift.cancel();
+            removeCallbacks(repaint);super.onDetachedFromWindow();
+        }
+        void refresh(GBDevice device){
+            String key=device==null?"":device.getAddress();
+            if(!key.equals(source)){
+                series=null;source=key;refreshAt=0;
+                if(caption!=null)caption.setText("");
+                if(plot!=null)plot.bind(null);
+                invalidate();
+            }
+            if(device==null||busy||SystemClock.elapsedRealtime()<refreshAt||worker.isShutdown())return;
+            busy=true;refreshAt=SystemClock.elapsedRealtime()+60000;
+            worker.execute(()->{
+                long now=System.currentTimeMillis()/1000;
+                java.util.Calendar day=java.util.Calendar.getInstance();
+                day.set(11,0);day.set(12,0);day.set(13,0);day.set(14,0);
+                DaySeries result=new DaySeries(day.getTimeInMillis()/1000,now);
+                try(DBHandler db=GBApplication.acquireDbReadOnly()){
+                    var provider=device.getDeviceCoordinator().getSampleProvider(device,db.getDaoSession());
+                    for(var sample:provider.getAllActivitySamples((int)result.start,(int)now))
+                        result.add(sample.getTimestamp(),sample.getSteps(),sample.getHeartRate());
+                }catch(RuntimeException unavailable){
+                    runOnUiThread(()->busy=false);return;
+                }
+                runOnUiThread(()->{
+                    busy=false;
+                    if(!isAttachedToWindow()||!key.equals(source))return;
+                    series=result;invalidate();
+                    if(caption!=null){
+                        String summary=result.steps()<0?"":"Koraci   "+result.steps()+"   ·   "+when(result.stepTime*1000);
+                        if(!result.heart.isEmpty())summary+=(summary.isEmpty()?"":"\n")+"Zadnji puls   "+result.heart.lastEntry().getValue()+" /min   ·   "+when(result.heart.lastKey()*1000);
+                        caption.setText(summary.isEmpty()?"":summary+"\n"+device.getAliasOrName());
+                        plot.bind(result);
+                    }
+                });
+            });
+        }
         protected void onDraw(Canvas c){
-            float scale=Math.min(getWidth()/300f,getHeight()/306f)*zoom;
+            float scale=Math.min(getWidth()/300f,getHeight()/340f)*zoom;
             c.translate(getWidth()/2f,getHeight()/2f);c.scale(scale,scale);
-            paint.setShader(new LinearGradient(-62,0,62,0,new int[]{0xff474b50,0xffa8adb4,0xff61666e,0xff34383e},null,Shader.TileMode.CLAMP));
-            for(int y=-170;y<162;y+=17)c.drawRoundRect(-63,y,63,y+16,3,3,paint);
-            c.drawRoundRect(105,-58,121,-32,4,4,paint);c.drawRoundRect(105,33,116,54,4,4,paint);
-            paint.setShader(null);paint.setColor(0xff45494c);
-            for(int y=-54;y<-33;y+=3)c.drawLine(113,y,120,y,paint);
-            paint.setShader(new SweepGradient(0,0,new int[]{0xff555960,0xffe6e8ed,0xff676b74,0xff252630,0xffbfc2c9,0xfff6f7fb,0xff555960},null));
-            c.drawCircle(0,0,114,paint);paint.setShader(null);
-            disc(c,108,0xff15161a);
-            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(2);
-            paint.setColor(onlineDial?0xff47e6a1:0xffffb547);
-            c.drawArc(-104,-104,104,104,-90,levelDial>=0?levelDial*3.6f:12,false,paint);
-            paint.setStyle(Paint.Style.FILL);disc(c,101,Color.BLACK);
-            if(sim!=null){
-                c.save();Path circle=new Path();circle.addCircle(0,0,100,Path.Direction.CW);c.clipPath(circle);
-                c.translate(-100,-100);c.scale(200f/466,200f/466);
-                sim.draw(c,levelDial,getSharedPreferences("simulation",0).getBoolean(selected,true));c.restore();
-                postInvalidateDelayed(1000);
-            }else{
-                paint.setColor(Color.WHITE);paint.setTextSize(15);paint.setTextAlign(Paint.Align.CENTER);c.drawText(failed?"Bez pregleda":"…",0,4,paint);
+            twin.draw(c,onlineDial,levelDial,()->{
+                if(sim!=null){
+                    long now=System.currentTimeMillis()/1000;
+                    boolean today=series!=null&&android.text.format.DateUtils.isToday(series.start*1000L);
+                    sim.draw(c,levelDial,today?series.steps():-1,today?series.recent(now):-1,
+                        getSharedPreferences("simulation",0).getBoolean(selected,true),android.text.format.DateFormat.is24HourFormat(Home.this));
+                }else{
+                    paint.setColor(Color.WHITE);paint.setTextSize(25);paint.setTextAlign(Paint.Align.CENTER);c.drawText(failed?"Bez pregleda":"…",233,240,paint);
+                }
+            });
+            removeCallbacks(repaint);
+            if(sim!=null&&isShown()&&hasWindowFocus()&&twin.f>0)
+                postDelayed(repaint,(sim.fields.contains("Sekunde")?1000:60000)-System.currentTimeMillis()%(sim.fields.contains("Sekunde")?1000:60000));
+        }
+    }
+    Dial currentDial;
+    final class PulsePlot extends View {
+        DaySeries data;
+        Long cursor;
+        final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
+        int low,high;
+        PulsePlot(){super(Home.this);bind(null);}
+        void bind(DaySeries d){
+            data=d;cursor=null;
+            setVisibility(d==null||d.heart.size()<2?GONE:VISIBLE);
+            if(getVisibility()==VISIBLE){
+                low=java.util.Collections.min(d.heart.values());high=java.util.Collections.max(d.heart.values());
+                setContentDescription("Današnji puls od "+low+" do "+high+" otkucaja u minuti");
+            }
+            invalidate();
+        }
+        public boolean onTouchEvent(MotionEvent event){
+            if(data==null||data.heart.isEmpty())return false;
+            long time=data.start+(long)((data.end-data.start)*(event.getX()/getWidth()));
+            Long l=data.heart.floorKey(time),r=data.heart.ceilingKey(time);
+            cursor=l==null?r:r==null||time-l<=r-time?l:r;invalidate();return true;
+        }
+        protected void onDraw(Canvas c){
+            if(data==null)return;
+            pen.setTextSize(13*getResources().getDisplayMetrics().scaledDensity);
+            pen.setColor(WHITE);
+            c.drawText(cursor==null?"Puls   "+low+" – "+high+" /min":when(cursor*1000)+"    "+data.heart.get(cursor)+" /min",0,pen.getTextSize(),pen);
+            float prevX=0,prevY=0;long prev=-1;
+            pen.setStrokeWidth(dp(2));
+            for(var point:data.heart.entrySet()){
+                long t=point.getKey();
+                float x=(t-data.start)*(getWidth()-4f)/Math.max(1,data.end-data.start)+2;
+                float y=getHeight()-4-(point.getValue()-low)*(getHeight()-pen.getTextSize()-dp(16))/Math.max(1,high-low);
+                pen.setColor(INK==0xffe6eef7?0xffaf2333:0xffff5c62);
+                if(prev>=0&&t-prev<=300)c.drawLine(prevX,prevY,x,y,pen);
+                c.drawPoint(x,y,pen);
+                if(cursor!=null&&t==cursor){pen.setColor(WHITE);c.drawCircle(x,y,dp(4),pen);}
+                prevX=x;prevY=y;prev=t;
             }
         }
     }
@@ -241,6 +341,7 @@ public class Home extends androidx.activity.ComponentActivity {
         SharedPreferences p=getSharedPreferences("simulation",0);
         String id=faceName();
         new AlertDialog.Builder(this).setTitle("Simulacija na telefonu")
+            .setNeutralButton("Sljedeći favorit",(d,i)->nextFavorite(1))
             .setMessage("Prikaz sekundi vrijedi samo za brojčanike sa sekundama. HWT ostaje nepromijenjen.")
             .setPositiveButton(p.getBoolean(id,true)?"Sakrij sekunde":"Prikaži sekunde",(d,i)->{p.edit().putBoolean(id,!p.getBoolean(id,true)).apply();render();})
             .setNegativeButton("Zatvori",null).show();
@@ -255,11 +356,13 @@ public class Home extends androidx.activity.ComponentActivity {
     }
     boolean aod;
     int period=1;
-    final String[] themes={"Titanium","Midnight","Arctic","Forest","Carbon","Pure AMOLED","Dynamic Material You"};
+    final String[] themes={"Titanium","Midnight","Arctic","Forest","Carbon","Pure AMOLED","Dynamic Material You","Prema sustavu"};
     void theme(){
         int v=getSharedPreferences("style",0).getInt("theme",0);
-        int[] bases={0xff050607,0xff081023,0xffe6eef7,0xff071611,0xff151515,0xff000000,0xff050607};
-        int[] accents={0xffc6f432,0xff91bcff,0xff185484,0xff79ecac,0xffffae63,0xfff5f7fa,0xffc6f432};
+        if(v==7)v=(getResources().getConfiguration().uiMode&48)==16?2:0;
+        if(v<0||v>6)v=0;
+        int[] bases={0xff090a0b,0xff081023,0xffe6eef7,0xff071611,0xff151515,0xff000000,0xff090a0b};
+        int[] accents={0xffd4f65a,0xff91bcff,0xff185484,0xff79ecac,0xffffae63,0xfff3f4f5,0xffd4f65a};
         INK=bases[v];LIME=accents[v];
         if(v==6&&Build.VERSION.SDK_INT>=31){INK=getColor(android.R.color.system_neutral1_900);LIME=getColor(android.R.color.system_accent1_200);}
         if(v==2){WHITE=0xff121923;CARD=0xffd0dbe6;MUTED=0xff455365;SKY=0xff265a7a;}
@@ -726,6 +829,7 @@ public class Home extends androidx.activity.ComponentActivity {
     }
     void go(int target){if(page==target){scroll.smoothScrollTo(0,0);return;}rememberOffset();page=target;transition=true;render();}
     void render(){
+        currentDial=null;
         back.setEnabled(page!=0);
         boolean wide=getResources().getConfiguration().screenWidthDp>=600;
         LinearLayout shell=group(null,wide);shell.setBackgroundColor(INK);
@@ -747,6 +851,7 @@ public class Home extends androidx.activity.ComponentActivity {
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout body=group(null,false);scroll.addView(body);gap(body,12);
         if(page==0){
+            text(body,new java.text.SimpleDateFormat("EEEE, d. MMMM",java.util.Locale.forLanguageTag("hr-HR")).format(new java.util.Date()),14,MUTED);
             model=text(body,"Moj sat",23,WHITE);
             charge=text(body,"",14,MUTED);
             Dial hero=new Dial();body.addView(hero,-1,dp(294));tap(hero,()->go(1));
@@ -759,6 +864,8 @@ public class Home extends androidx.activity.ComponentActivity {
                 TextView link=label(title,14,SKY);link.setGravity(Gravity.CENTER);link.setMinHeight(dp(54));flex(links,link);
                 tap(link,()->{if(title.equals("Uređaji"))devices();else if(title.equals("Dijagnostika"))WatcherCore.history(this);else go(1);});
             }
+            hero.caption=text(body,"",14,MUTED);hero.caption.setFontFeatureSettings("tnum");
+            hero.plot=new PulsePlot();body.addView(hero.plot,-1,dp(108));
             section(body,"IZ STUDIJA");
             LinearLayout picks=group(body,true);
             for(int g:new int[]{0,2,4,5}){
@@ -840,7 +947,7 @@ public class Home extends androidx.activity.ComponentActivity {
             WindowInsetsController bars=shell.getWindowInsetsController();
             if(bars==null)return;
             int mask=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-            bars.setSystemBarsAppearance(getSharedPreferences("style",0).getInt("theme",0)==2?mask:0,mask);
+            bars.setSystemBarsAppearance(INK==0xffe6eef7?mask:0,mask);
         });
         restoreOffset();
         if(transition && android.animation.ValueAnimator.areAnimatorsEnabled()){
