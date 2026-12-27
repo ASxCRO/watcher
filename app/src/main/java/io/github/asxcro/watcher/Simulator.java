@@ -65,16 +65,17 @@ final class Simulator {
         if(out.layers.isEmpty())throw new IOException();
         return out;
     }
-    void draw(Canvas c,int battery,boolean seconds){
+    void draw(Canvas c,int battery,int steps,int pulse,boolean seconds,boolean hour24){
         Calendar now=Calendar.getInstance();
         int h=now.get(11),m=now.get(12),s=now.get(13),day=now.get(5);
+        if(!hour24)h=(h+11)%12+1;
         for(Layer l:layers){
             if(!seconds&&(l.kind==154||l.kind==63||l.kind==64))continue;
             if(l.kind>=150){
                 c.save();c.rotate(l.kind==150?h*30+m*.5f:l.kind==153?m*6:s*6,l.x,l.y);
                 c.drawBitmap(images.get(l.names[0]),l.x-l.px,l.y-l.py,paint);c.restore();
             }else if(l.kind>=0&&l.kind<10){
-                String v=l.kind==9&&battery>=0&&battery<=100?""+battery:"";
+                String v=DaySeries.field(l.kind,battery,steps,pulse);
                 if(v.isEmpty()){paint.setColor(Color.GRAY);c.drawRect(l.x-7,l.y+12,l.x+7,l.y+14,paint);}
                 for(int j=0;j<v.length();j++){
                     Bitmap b=images.get(l.names[v.charAt(j)-48]);
