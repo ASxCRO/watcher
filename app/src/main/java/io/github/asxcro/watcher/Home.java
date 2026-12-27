@@ -40,11 +40,9 @@ public class Home extends androidx.activity.ComponentActivity {
     }
     static final int INK=0xff0a0c11, CARD=0xff191c24, LIME=0xffd0fc55, SKY=0xffb5adff,
             WHITE=0xfff5f6fb, MUTED=0xffafb4c3;
-    static final String[] FACES={"TitaniumMinimal","DigitalPro","SportGT","TacticalOLED"};
-    static final String[] LABELS={"Titanium Minimal","Digital Pro","Sport GT","Tactical OLED"};
+    static final String[] FACES={"Porto","Alba","Vienna","Onyx","Linden","Siena","Pilot","Reef","Rally","Field","Mariner","Velo","Quartz","Neon","Flip","Tube","Grid","Terminal","Cabin","Apex","Orbit","Dusk","Polar","Metro"};
     static final String[] TABS={"Sat","Studio","Poruke","Sustav","Podaci"};
-    final Bitmap[] covers=new Bitmap[4];
-    int page,faceIndex;
+    int page;
     TextView status,model,charge;
     ScrollView scroll;
     final Handler timer=new Handler(Looper.getMainLooper());
@@ -172,28 +170,17 @@ public class Home extends androidx.activity.ComponentActivity {
         });
         gap(p,8);p.addView(t,-1,-2);tap(t,task);
     }
-    Bitmap cover(int index){
-        if(index>=0&&covers[index]!=null)return covers[index];
-        Bitmap result=null;
-        try(ZipInputStream zip=new ZipInputStream(getAssets().open((index<0?faceName():FACES[index])+".hwt"))){
-            for(ZipEntry e;(e=zip.getNextEntry())!=null;)if(e.getName().equals("preview/cover.jpg")){
-                result=BitmapFactory.decodeStream(zip);break;
-            }
-        }catch(IOException ignored){}
-        if(index>=0)covers[index]=result;return result;
-    }
     class Dial extends View {
         final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
         Bitmap image;
         boolean loading;
-        Dial(int index){
+        Dial(){
             super(Home.this);setContentDescription("Pregled: "+dialTitle());
-            if(arcGroup<0&&rim==0){image=cover(index);return;}
             loading=true;
             String selected=faceName();
             worker.execute(()->{
                 Bitmap result=null;
-                try(ZipInputStream zip=new ZipInputStream(StudioLibrary.open(getAssets(),selected))){
+                try(ZipInputStream zip=new ZipInputStream(getAssets().open(selected+".hwt"))){
                     for(ZipEntry e;(e=zip.getNextEntry())!=null;)if(e.getName().equals("preview/cover.jpg")){
                         result=BitmapFactory.decodeStream(zip);break;
                     }
@@ -257,7 +244,7 @@ public class Home extends androidx.activity.ComponentActivity {
     void prepare(String name){
         File dir=new File(getCacheDir(),"raw");dir.mkdirs();
         File file=new File(dir,new File(name).getName()+".hwt");
-        try(InputStream in=StudioLibrary.open(getAssets(),name);OutputStream out=new FileOutputStream(file)){
+        try(InputStream in=getAssets().open(name+".hwt");OutputStream out=new FileOutputStream(file)){
             byte[] buf=new byte[8192];int n;while((n=in.read(buf))>0)out.write(buf,0,n);
         }catch(IOException e){runOnUiThread(()->{preparing=false;info("Brojčanik se ne može pripremiti.");});return;}
         runOnUiThread(()->{
@@ -382,35 +369,30 @@ public class Home extends androidx.activity.ComponentActivity {
             runOnUiThread(()->{if(!isDestroyed())target.setText(result);});
         });
     }
-    int arcGroup=12,arcItem;
-    static final String[] SERIES={"Linija","Stupac","Sati","Minute","Dijagonala","Uspon","Os","Meridijan","Sjever","Jug","Zapad","Istok","Business","Minimal","Classic"};
-    String arcId(int i){return String.format(java.util.Locale.ROOT,"Arc%02d%d",arcGroup+1,i+1);}
-    String dialTitle(){return arcGroup<0?LABELS[faceIndex]:SERIES[arcGroup]+"  "+(arcItem<9?"0":"")+(arcItem+1);}
+    int arcGroup,arcItem;
+    static final String[] SERIES={"Klasika","Sport","Retro","Moderno"};
+    String arcId(int i){return FACES[arcGroup*6+i];}
+    String dialTitle(){return arcId(arcItem);}
+    String faceName(){return dialTitle();}
     void chooseArc(int g,int i){
         rememberOffset();transition=true;arcGroup=g;arcItem=i;
-        getSharedPreferences("studio",0).edit().putInt("series",g).putInt("item",i).apply();
+        getSharedPreferences("studio",0).edit().putInt("collection24",g).putInt("dial24",i).apply();
         render();
     }
     void collections(LinearLayout p){
         LinearLayout row=group(p,true);
         for(int i=0;i<4;i++){
-            int g=i==3?0:12+i;
-            boolean selected=g==0?arcGroup>=0&&arcGroup<12:arcGroup==g;
-            TextView t=label(g==0?"Ostalo ▾":SERIES[g],13,selected?INK:WHITE);
+            int g=i;
+            boolean selected=g==arcGroup;
+            TextView t=label(SERIES[g],13,selected?INK:WHITE);
             t.setBackground(shape(selected?LIME:CARD,18));t.setGravity(Gravity.CENTER);t.setSelected(selected);
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1);lp.setMargins(dp(2),0,dp(2),0);
-            row.addView(t,lp);
-            tap(t,()->{
-                if(g!=0){chooseArc(g,0);return;}
-                String[] choices=java.util.Arrays.copyOf(SERIES,13);
-                choices[12]="Izvorna zbirka · 324";
-                new AlertDialog.Builder(this).setTitle("Zbirke").setItems(choices,(dialog,n)->chooseArc(n==12?-1:n,0)).show();
-            });
+            row.addView(t,lp);tap(t,()->chooseArc(g,0));
         }
     }
     void gallery(LinearLayout p){
         SharedPreferences store=getSharedPreferences("studio",0);
-        String key="fav_"+arcGroup+"_"+arcItem;
+        String key="edition24_"+arcGroup+"_"+arcItem;
         LinearLayout heading=group(p,true);
         flex(heading,label(dialTitle(),25,WHITE));
         TextView star=label(store.getBoolean(key,false)?"★":"☆",30,LIME);
@@ -419,10 +401,10 @@ public class Home extends androidx.activity.ComponentActivity {
             boolean value=!store.getBoolean(key,false);
             store.edit().putBoolean(key,value).apply();star.setText(value?"★":"☆");
         });
-        p.addView(new Dial(faceIndex),-1,dp(210));
+        p.addView(new Dial(),-1,dp(210));
         action(p,"Prenesi na sat   ↗",true,()->install(faceName()));
-        int columns=arcGroup>=12?5:3;
-        for(int r=0;r<(columns==5?2:3);r++){
+        int columns=3;
+        for(int r=0;r<2;r++){
             LinearLayout row=group(p,true);
             for(int c=0;c<columns;c++){
                 int n=r*columns+c;
@@ -430,11 +412,11 @@ public class Home extends androidx.activity.ComponentActivity {
                 try(java.io.InputStream in=getAssets().open(arcId(n)+".jpg")){
                     item.setImageBitmap(BitmapFactory.decodeStream(in));
                 }catch(IOException ignored){item.setImageResource(android.R.drawable.ic_dialog_alert);}
-                item.setContentDescription(SERIES[arcGroup]+" "+(n+1));item.setSelected(n==arcItem);
+                item.setContentDescription(arcId(n));item.setSelected(n==arcItem);
                 item.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 GradientDrawable bg=shape(CARD,14);if(n==arcItem)bg.setStroke(dp(2),LIME);
                 item.setBackground(bg);item.setPadding(dp(4),dp(4),dp(4),dp(4));
-                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(columns==5?66:84),1);
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(94),1);
                 lp.setMargins(dp(2),dp(3),dp(2),dp(3));row.addView(item,lp);
                 tap(item,()->chooseArc(arcGroup,n));
             }
@@ -442,51 +424,12 @@ public class Home extends androidx.activity.ComponentActivity {
         action(p,"★   Omiljeni rasporedi",false,()->{
             java.util.ArrayList<String> names=new java.util.ArrayList<>();
             java.util.ArrayList<int[]> ids=new java.util.ArrayList<>();
-            for(int g=0;g<SERIES.length;g++)for(int n=0;n<(g>=12?10:9);n++){
-                if(store.getBoolean("fav_"+g+"_"+n,false)){names.add(SERIES[g]+"  "+(n+1));ids.add(new int[]{g,n});}
+            for(int g=0;g<SERIES.length;g++)for(int n=0;n<6;n++){
+                if(store.getBoolean("edition24_"+g+"_"+n,false)){names.add(FACES[g*6+n]);ids.add(new int[]{g,n});}
             }
             if(ids.isEmpty()){info("Dodirni zvjezdicu kraj naziva brojčanika.");return;}
             new AlertDialog.Builder(this).setTitle("Omiljeni").setItems(names.toArray(new String[0]),(dialog,i)->chooseArc(ids.get(i)[0],ids.get(i)[1])).show();
         });
-        manageFaces(p);
-    }
-    int rim,tint;
-    String faceName(){
-        if(arcGroup>=0)return "studio/"+arcId(arcItem);
-        return rim==0?FACES[faceIndex]:"studio/W"+(faceIndex+1)+rim+(tint+1);
-    }
-    void selectFace(int family,int design,int tone){
-        rememberOffset();transition=true;faceIndex=family;rim=design;tint=tone;
-        getSharedPreferences("studio",0).edit().putInt("preview",family).putInt("rim",design).putInt("tint",tone).apply();
-        render();
-    }
-    void options(LinearLayout p){
-        String[] edges={"Izvorni","Indeksi","Lukovi","Točke","Sektori","Strelice","Kosi","Kruna","Kutovi"};
-        String[] tones={"Limeta","Iris","Koralj","Led","Jantar","Magla","Ruža","Žad","Bakar","Kobalt"};
-        int[] colors={LIME,0xffac9dff,0xffff735c,0xff4de1f5,0xffffbe5e,WHITE,0xfffa72ab,0xff40e2a2,0xfffb8731,0xff438fff};
-        section(p,"RUB   /   "+edges[rim]);
-        LinearLayout row=null;
-        for(int i=0;i<9;i++){
-            int ix=i;
-            if(i%3==0)row=group(p,true);
-            TextView t=label(edges[i],14,rim==i?INK:WHITE);
-            t.setBackground(shape(rim==i?SKY:CARD,16));t.setGravity(Gravity.CENTER);
-            t.setMinHeight(dp(48));t.setSelected(rim==i);
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(2),dp(3),dp(2),dp(3));
-            row.addView(t,lp);tap(t,()->selectFace(faceIndex,ix,tint));
-        }
-        if(rim>0){
-            section(p,"BOJA   /   "+tones[tint]);
-            LinearLayout shades=group(p,true);
-            for(int i=0;i<10;i++){
-                if(i==5)shades=group(p,true);
-                int ix=i;TextView dot=label(i==tint?"✓":"",20,INK);
-                dot.setGravity(Gravity.CENTER);dot.setContentDescription(tones[i]);dot.setSelected(i==tint);
-                dot.setBackground(shape(colors[i],24));
-                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1);lp.setMargins(dp(3),dp(3),dp(3),dp(3));
-                shades.addView(dot,lp);tap(dot,()->selectFace(faceIndex,rim,ix));
-            }
-        }
         manageFaces(p);
     }
     void manageFaces(LinearLayout p){
@@ -654,7 +597,7 @@ public class Home extends androidx.activity.ComponentActivity {
         if(page==0){
             model=text(body,"Moj sat",23,WHITE);
             charge=text(body,"",14,MUTED);
-            Dial hero=new Dial(faceIndex);body.addView(hero,-1,dp(223));tap(hero,()->go(1));
+            Dial hero=new Dial();body.addView(hero,-1,dp(223));tap(hero,()->go(1));
             TextView preview=text(body,"Studio   ·   "+dialTitle()+"   ›",14,SKY);
             preview.setGravity(Gravity.CENTER);preview.setMinHeight(dp(48));tap(preview,()->go(1));
             action(body,"Poveži sat",true,this::connectSelected);
@@ -666,34 +609,16 @@ public class Home extends androidx.activity.ComponentActivity {
             }
             section(body,"IZ STUDIJA");
             LinearLayout picks=group(body,true);
-            for(int g:new int[]{12,13,14}){
+            for(int g:new int[]{0,1,2,3}){
                 LinearLayout tile=group(null,false);flex(picks,tile);
                 ImageView img=new ImageView(this);
-                try(InputStream in=getAssets().open("Arc"+(g+1)+"1.jpg")){img.setImageBitmap(BitmapFactory.decodeStream(in));}catch(IOException ignored){}
-                tile.addView(img,-1,dp(80));text(tile,SERIES[g],13,WHITE).setGravity(Gravity.CENTER);
+                try(InputStream in=getAssets().open(FACES[g*6]+".jpg")){img.setImageBitmap(BitmapFactory.decodeStream(in));}catch(IOException ignored){}
+                tile.addView(img,-1,dp(80));text(tile,SERIES[g],12,WHITE).setGravity(Gravity.CENTER);
                 tap(tile,()->{chooseArc(g,0);go(1);});
             }
         }else if(page==1){
             collections(body);
-            if(arcGroup>=0)gallery(body);
-            else{
-            section(body,"STUDIO    /    "+(faceIndex*81+(rim==0?1:2+(rim-1)*10+tint))+" OD 324");
-            text(body,LABELS[faceIndex],30,WHITE);
-            body.addView(new Dial(faceIndex),-1,dp(226));
-            LinearLayout strip=group(body,true);
-            for(int i=0;i<4;i++){
-                final int choice=i;ImageView item=new ImageView(this);
-                item.setContentDescription(LABELS[i]);item.setSelected(i==faceIndex);
-                item.setImageBitmap(cover(i));item.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                GradientDrawable bg=shape(CARD,16);if(i==faceIndex)bg.setStroke(dp(2),LIME);
-                item.setBackground(bg);item.setPadding(dp(7),dp(7),dp(7),dp(7));
-                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(72),1);
-                lp.setMargins(dp(3),dp(4),dp(3),dp(4));strip.addView(item,lp);
-                tap(item,()->selectFace(choice,rim,tint));
-            }
-            action(body,"Prenesi na sat   ↗",true,()->install(faceName()));
-            options(body);
-            }
+            gallery(body);
         }else if(page==4){data(body);
         }else if(page==2){
             messages(body);
@@ -734,8 +659,8 @@ public class Home extends androidx.activity.ComponentActivity {
                 if(c.getAlarmSlotCount(d)>0)action(body,"Alarmi",false,()->launch(ConfigureAlarms.class,d));
                 action(body,"Sve postavke sata",false,()->DeviceSettingsActivity.start(this,d));
             }
-            section(body,"WATCHER   /   2.1.0");
-            text(body,"Watcher 2.1.0   ·   AGPLv3   ·   Gadgetbridge",13,MUTED);
+            section(body,"WATCHER   /   2.2.0");
+            text(body,"Watcher 2.2.0   ·   AGPLv3   ·   Gadgetbridge",13,MUTED);
         }
         gap(body,24);
         LinearLayout nav=group(null,!wide);nav.setBackground(shape(CARD,24));
@@ -771,10 +696,8 @@ public class Home extends androidx.activity.ComponentActivity {
         LinkGuard.schedule(this);
         getOnBackPressedDispatcher().addCallback(this,back);
         if(b!=null){page=b.getInt("page");int[] saved=b.getIntArray("offsets");if(saved!=null)System.arraycopy(saved,0,offsets,0,Math.min(saved.length,offsets.length));}
-        arcGroup=getSharedPreferences("studio",0).getInt("series",12);
-        arcItem=getSharedPreferences("studio",0).getInt("item",0);
-        rim=getSharedPreferences("studio",0).getInt("rim",0);tint=getSharedPreferences("studio",0).getInt("tint",0);
-        faceIndex=getSharedPreferences("studio",0).getInt("preview",0);
+        arcGroup=getSharedPreferences("studio",0).getInt("collection24",0);
+        arcItem=getSharedPreferences("studio",0).getInt("dial24",0);
     }
     protected void onSaveInstanceState(Bundle b){rememberOffset();b.putIntArray("offsets",offsets);b.putInt("page",page);super.onSaveInstanceState(b);}
     @Override protected void onActivityResult(int request,int result,Intent data){
@@ -790,3 +713,4 @@ public class Home extends androidx.activity.ComponentActivity {
     protected void onPause(){rememberOffset();timer.removeCallbacks(tick);super.onPause();}
     protected void onDestroy(){worker.shutdownNow();timer.removeCallbacksAndMessages(null);super.onDestroy();}
 }
+
