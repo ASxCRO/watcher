@@ -1,0 +1,20 @@
+name: Watcher inventory
+on:
+  push:
+    branches: [watcher-v3-qa]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: |
+          echo "FILES $(git ls-files | wc -l)"
+          git ls-files | grep -Ei '([Ll]icense|[Cc]opying|[Nn]otice)(.md|.txt)?$|huawei.*(auth|pair|install).*\.(java|kt)|io/github/asxcro/.*java$' | head -70
+          git grep -lE 'WakeLock|connectGatt\(' -- app/src/main/java/nodomain/freeyourgadget/gadgetbridge/service | head -18
+          git grep -nE 'RECONNECT|\.connect\(' -- app/src/main/java/io/github/asxcro | cut -c 1-160
+          ls /dev/kvm || true
+          bash watcher-tests/check.sh
