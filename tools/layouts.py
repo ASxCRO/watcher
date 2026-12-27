@@ -158,14 +158,14 @@ def make(i):
     def date(x,y,c=ink):
         pair(70,x-17,y-13,17,26,'26',c)
     def stat(key,cx,y,color=ink):
-        typ,num={'pulse':(2,'72'),'steps':(0,'8432'),'kcal':(1,'428'),'battery':(9,'86')}[key]
+        typ={'pulse':2,'steps':0,'kcal':1,'battery':9}[key]
         label({'battery':'BAT %','pulse':'BPM','steps':'KORACI','kcal':'KCAL'}[key],cx,y-16,12,color)
         width=15
         pics=[glyph(str(k),width,27,color) for k in range(10)]
         names=','.join(resource(im) for im in pics)
         invalid=resource(glyph('-',width,27,color))
         add('widget','combined_res',value_type=str(typ),res_name=names,res_invalid=invalid,res_default=invalid,res_sign='',res_align='center',res_position=xy(cx,y-4))
-        for j,ch in enumerate(num):paint.append((0,pics[int(ch)],cx-len(num)*width//2+j*width,y-4))
+        paint.append((0,glyph('-',width,27,color),cx-width//2,y-4))
     def sub(x,y,key,r=53):
         dot(x,y,r+3,dark,gold,2)
         ticks(r,30,4,'#aaa59a',1,x,y)
